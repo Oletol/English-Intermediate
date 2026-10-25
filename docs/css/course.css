@@ -528,3 +528,7 @@ body.teacher .card{border-top-color:var(--plum)}
 @media(max-width:560px){.auth-card{padding:24px 20px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 body.teacher .auth-tabs button.on{border-color:var(--plum)}
+
+/* Teacher's Edition: whose answers are shown in the unit */
+.view-bar select.gap{margin:0 6px;font-weight:600}
+.tip{font-size:13.5px;margin:6px 2px 4px}

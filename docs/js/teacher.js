@@ -4,15 +4,15 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, orderBy,
   writeBatch, arrayUnion, arrayRemove, serverTimestamp,
-} from "./fb.js";
-import { COURSE_TITLE } from "./firebase-config.js";
+} from "./fb.js?v=20261025a";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261025a";
 import {
   esc, renderBlocks, renderExercise, exercisesOf, isAuto, gradeAuto, buildResult, keyText, norm,
   fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, KIND_LABEL, isTeacherChecked, gradeExercise, wireFlashcards, isManual,
-  ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor,
-} from "./common.js";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js";
-import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, feedbackHTML, sleep } from "./writing.js";
+  ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor, readInput, countWords,
+} from "./common.js?v=20261025a";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261025a";
+import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, feedbackHTML, sleep } from "./writing.js?v=20261025a";
 
 const $ = (s) => document.querySelector(s);
 const ls = {
@@ -30,6 +30,8 @@ const T = {
   showCorrect: ls.get("showCorrect", "1") === "1",
   tests: [], testsLoaded: false, testSel: null, attempts: [], testRes: {}, testContent: {},
   unsub: [], ctxUnsub: [],
+  practice: {},          // "<uid or me>|<unitId>" -> {exId: {itemId: value}}: what the teacher types in the unit (this tab only, never saved)
+  unitViewKey: "",
 };
 
 const TOOLS = [
@@ -196,13 +198,17 @@ function renderNav() {
 function render(force = false) {
   if (!T.user || $("#app").hidden) return;
   renderNav();
-  // do not re-render while the teacher is typing a mark, comment or JSON
-  const a = document.activeElement;
-  if (!force && a && $("#view").contains(a) && a.matches(".g-score,.g-comment,textarea.json,input[type=text],input:not([type])")) return;
   const r = route();
+  // A unit page already on the screen is not drawn again while the student types: only the answers
+  // in the fields are refreshed, so the teacher's own typing, audio and flashcards stay as they are.
+  if (!force && r.unit && r.unit === T.unitId && T.unitViewKey && T.unitViewKey === unitViewKey(r)) { patchUnit(); return; }
+  // do not re-render while the teacher is typing a mark, comment, JSON or an answer
+  const a = document.activeElement;
+  if (!force && a && $("#view").contains(a) && a.matches(".g-score,.g-comment,textarea.json,input[type=text],input:not([type]),[data-item]")) return;
   if (r.unit && r.unit !== T.unitId && T.units.some((u) => u.id === r.unit)) { setUnit(r.unit); return; }
   $("#wrap").classList.toggle("wide", !!r.tool && r.tool !== "content");
-  if (r.unit) { $("#view").innerHTML = viewUnit(r); return; }
+  T.unitViewKey = "";
+  if (r.unit) { $("#view").innerHTML = viewUnit(r); T.unitViewKey = unitViewKey(r); return; }
   const tool = TOOLS.find((t) => t.id === r.tool);
   $("#crumb").innerHTML = `<b>Teaching tools</b> &middot; ${tool.title}`;
   const views = { access: viewAccess, works: viewWorks, tests: viewTests, stats: viewStats, content: viewContent, groups: viewGroups };
@@ -234,9 +240,10 @@ function viewUnit(r) {
   const prev = secs[i - 1], next = secs[i + 1];
   if (meta.status === "soon") return pageHead(`${esc(unitLbl(u))} &middot; ${secNo(u, i + 1)}`, esc(sec.title), esc(meta.subtitle || ""))
     + `<div class="locked-msg"><span class="big">${ICON.tools}</span>This part is still being prepared. Students cannot open it yet.</div>`;
-  return bar + pageHead(`${esc(unitLbl(u))} &middot; ${secNo(u, i + 1)}`, esc(sec.title), esc(meta.subtitle || sec.subtitle || ""))
+  return bar + viewBar(u) + pageHead(`${esc(unitLbl(u))} &middot; ${secNo(u, i + 1)}`, esc(sec.title), esc(meta.subtitle || sec.subtitle || ""))
     + renderBlocks(blocks, (ex) => ({
-      key: d.keys[ex.id] || {}, readOnly: true,
+      key: d.keys[ex.id] || {}, readOnly: false,
+      answers: shownAnswers(u.id, ex.id), auto: marksFor(ex, shownAnswers(u.id, ex.id), d.keys[ex.id]), noScore: true,
       tag: ex.check === "teacher" ? (isManual(ex) ? "Writing check by the teacher" : "Checked by the teacher") : "",
       before: ex.check === "teacher" && g ? (isManual(ex) ? writingBar(u, ex, g) : exerciseBar(u, ex, g)) : "",
     }), secNo(u, i + 1))
@@ -245,6 +252,98 @@ function viewUnit(r) {
       ${next ? `<a class="pg next" href="#${u.id}/${next.id}"><span class="d">Next</span><span class="t">${secNo(u, i + 2)} ${esc(next.title)}</span></a>` : ""}
     </nav>`;
 }
+
+
+// ------------------------------------------------------------------ the student's answers inside the unit
+// Individual lessons: the fields show the answers of the chosen student (drafts included) and update live.
+// Every field and dropdown is active; what the teacher types stays on this page (T.practice), is never saved
+// and the student does not see it.
+function viewWho() {
+  const v = ls.get("view:" + T.gid, "");
+  if (v === "me") return "me";
+  if (T.students.some((s) => s.uid === v)) return v;
+  return T.students[0]?.uid || "me";
+}
+const practiceKey = (unitId) => viewWho() + "|" + unitId;
+function shownAnswers(unitId, exId) {
+  const who = viewWho();
+  const sub = who === "me" ? null : T.subs.find((s) => s.uid === who);
+  return { ...(sub?.answers?.[exId] || {}), ...(T.practice[practiceKey(unitId)]?.[exId] || {}) };
+}
+// green / red for the items that have an answer (the key is shown next to them anyway)
+function marksFor(ex, answers, key) {
+  if (!isAuto(ex)) return undefined;
+  const r = gradeExercise(ex, answers, key || {}).items, out = {};
+  for (const [id, v] of Object.entries(r)) if (String(v.given ?? "").trim()) out[id] = { ...v, correct: "" };
+  return out;
+}
+function viewStatus() {
+  const who = viewWho();
+  if (who === "me") return `<span class="pill off">your own answers</span>`;
+  const s = T.subs.find((x) => x.uid === who);
+  if (!s) return `<span class="pill off">not started</span>`;
+  if (s.status === "submitted") return `<span class="pill on">submitted</span> <span class="muted">${fmtTime(s.submittedAt)}</span>`;
+  return `<span class="pill warn">${s.returnedAt ? "returned" : "draft"}</span> <span class="muted">last change ${fmtTime(s.updatedAt)}</span>`;
+}
+function viewBar(u) {
+  const who = viewWho();
+  const opts = T.students.map((s) => `<option value="${esc(s.uid)}" ${s.uid === who ? "selected" : ""}>${esc(s.name)}</option>`).join("")
+    + `<option value="me" ${who === "me" ? "selected" : ""}>Only my own answers</option>`;
+  const mine = Object.keys(T.practice[practiceKey(u.id)] || {}).length > 0;
+  return `<div class="ub view-bar"><span>Answers shown: <select id="view-who" class="gap">${opts}</select> <span data-vs>${viewStatus()}</span></span>
+      <span class="row"><button class="btn small" data-act="practice-clear" data-unit="${esc(u.id)}" ${mine ? "" : "hidden"}>${who === "me" ? "Clear my answers" : "Back to the student's answers"}</button></span></div>
+    <p class="muted tip">${who === "me"
+      ? "You can type and choose answers here, as a student does: nothing is saved or sent to the students."
+      : "The fields show the student's answers (the draft too) and change live while the student works. Green – right, red – wrong. You can type and choose in any field: your changes stay on this page only, they are not saved and the student does not see them."}</p>`;
+}
+function unitViewKey(r) {
+  const u = T.units.find((x) => x.id === r.unit), g = group(), d = T.unitData[r.unit];
+  if (!u || !d?.content) return "";
+  const who = viewWho();
+  return JSON.stringify([u.id, r.section || "", T.gid, u.status, (u.sections || []).map((s) => s.status || ""), who,
+    T.students.map((s) => s.uid + ":" + s.name), !!g?.openUnits?.includes(u.id), !!g?.releasedUnits?.includes(u.id),
+    g?.releasedEx?.[u.id] || [], g?.feedbackEx?.[u.id] || [], g?.openSections?.[u.id] || []]);
+}
+function patchUnit() {
+  const d = T.unitData[T.unitId];
+  if (!d?.content) return;
+  const byId = Object.fromEntries(exercisesOf(d.content).map((ex) => [ex.id, ex]));
+  const vs = document.querySelector("#view [data-vs]");
+  if (vs) vs.innerHTML = viewStatus();
+  const clr = document.querySelector('#view [data-act="practice-clear"]');
+  if (clr) clr.hidden = !Object.keys(T.practice[practiceKey(T.unitId)] || {}).length;
+  const cache = {};
+  const of = (exId) => (cache[exId] ??= (() => { const a = shownAnswers(T.unitId, exId); return { a, m: marksFor(byId[exId], a, d.keys[exId]) || {} }; })());
+  document.querySelectorAll("#view [data-ex][data-item]").forEach((el) => {
+    if (el.matches(".g-score,.g-comment") || !byId[el.dataset.ex]) return;
+    const { a, m } = of(el.dataset.ex);
+    const id = el.dataset.item, val = String(a[id] ?? ""), r = m[id];
+    const focused = el === document.activeElement;
+    if (el.type === "radio") {
+      if (!focused) el.checked = el.value === val;
+      const lab = el.closest("label");
+      if (lab) { lab.classList.toggle("ok", !!r && val === el.value && r.ok); lab.classList.toggle("bad", !!r && val === el.value && !r.ok); }
+      return;
+    }
+    if (!focused && el.value !== val) el.value = val;
+    el.classList.toggle("ok", !!r && r.ok);
+    el.classList.toggle("bad", !!r && !r.ok);
+    const wc = document.querySelector(`#view [data-wc="${CSS.escape(el.dataset.ex + ":" + id)}"]`);
+    if (wc) wc.textContent = countWords(el.value);
+  });
+}
+function onPractice(e) {
+  const el = e.target;
+  if (!el.dataset?.item || !el.dataset.ex || el.matches(".g-score,.g-comment")) return;
+  const r = route();
+  if (!r.unit || !$("#view").contains(el)) return;
+  const v = readInput(el);
+  if (v === null) return;
+  ((T.practice[practiceKey(r.unit)] ??= {})[el.dataset.ex] ??= {})[el.dataset.item] = v;
+  patchUnit();
+}
+document.addEventListener("input", onPractice);
+document.addEventListener("change", onPractice);
 
 // Exercises marked "check": "teacher" are checked one at a time, when the teacher decides
 function exerciseBar(u, ex, g) {
@@ -394,6 +493,7 @@ function viewAccess() {
 
 document.addEventListener("change", (e) => {
   if (e.target.id === "show-correct") { T.showCorrect = e.target.checked; ls.set("showCorrect", T.showCorrect ? "1" : "0"); }
+  if (e.target.id === "view-who") { ls.set("view:" + T.gid, e.target.value); e.target.blur(); render(true); return; }
   if (e.target.id === "inc-drafts") { T.includeDrafts = e.target.checked; render(true); }
   if (e.target.id === "g-filter") { T.groupFilter = e.target.value; render(true); }
   if (e.target.matches("select[data-move]")) guard(async () => {
@@ -425,6 +525,7 @@ document.addEventListener("click", (e) => {
       await updateDoc(doc(db, "groups", T.gid), { openUnits: open ? arrayRemove(u) : arrayUnion(u) });
     }),
     "release": () => releaseUnit(T.gid, u),
+    "practice-clear": () => { delete T.practice[practiceKey(u)]; render(true); },
     "check-ex": () => checkExercise(T.gid, u, b.dataset.ex),
     "check-writing": () => checkWriting(T.gid, u, b.dataset.ex),
     "hide-writing": () => guard(async () => updateDoc(doc(db, "groups", T.gid), { [`feedbackEx.${u}`]: arrayRemove(b.dataset.ex) })),

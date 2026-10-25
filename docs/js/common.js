@@ -176,7 +176,7 @@ export function renderExercise(ex, o = {}) {
   const a = o.answers || {};
   const dis = o.readOnly ? "disabled" : "";
   let scoreLine = "";
-  if (o.auto && isAuto(ex)) {
+  if (o.auto && isAuto(ex) && !o.noScore) {
     const vals = Object.values(o.auto);
     scoreLine = `<span class="ex-score">${vals.filter((v) => v.ok).length} / ${vals.length}</span>`;
   }
