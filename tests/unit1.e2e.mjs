@@ -90,7 +90,8 @@ for (const ex of exs) {
   const n = ex.items.length;
   assert.equal((await s.textContent(`#ex-${ex.id} .ex-score`)).trim(), `${n - 1} / ${n}`, ex.id);
 }
-for (const sec of ["warmup", "reading"]) {
+const SECS = ["warmup", "reading", "vocabulary", "grammar1", "grammar2"];
+for (const sec of SECS) {
   await s.goto(`${BASE}/index.html#u1/${sec}`); await s.waitForSelector(".ex-score");
   await s.screenshot({ path: `${SHOTS}/student-${sec}.png`, fullPage: true });
   await t.goto(`${BASE}/teacher.html#u1/${sec}`); await t.waitForSelector(".keyhint");
@@ -98,10 +99,32 @@ for (const sec of ["warmup", "reading"]) {
   assert.equal(/[→←⤮»«▼›]/.test(await s.evaluate(() => document.body.innerText)), false, "нет стрелок");
 }
 
+step("Проверка письма: LanguageTool, CEFR, лексика и грамматика юнита");
+await s.goto(`${BASE}/index.html#u1/grammar1`); await s.waitForSelector(sel("gp12", "1"));
+await s.fill(sel("gp12", "1"), "Hi Kate! I have been staying with a nomadic tribe for ten days. I'm helping an elder with his house this week. People here are generous and easy-going, and I have learnt a few words of their language. What a place!");
+await s.fill(sel("gp11", "1"), "I have been learning English for six years.");
+await s.locator("#save-state", { hasText: /saved/i }).waitFor({ timeout: 5000 });
+await s.waitForTimeout(1500);
+for (const ex of ["gp12", "gp11"]) {
+  await t.goto(`${BASE}/teacher.html#u1/grammar1`);
+  await t.waitForSelector(`[data-act="check-writing"][data-ex="${ex}"]`);
+  await t.click(`[data-act="check-writing"][data-ex="${ex}"]`);
+  await t.waitForSelector(`[data-act="hide-writing"][data-ex="${ex}"]`, { timeout: 10000 });
+}
+await s.goto(`${BASE}/index.html#u1/grammar1`); await s.waitForSelector("#ex-gp12 .wfb", { timeout: 8000 });
+const fbText = await s.textContent("#ex-gp12 .wfb");
+assert.match(fbText, /Unit grammar used \(4 of 8\)/, fbText);
+assert.match(fbText, /present perfect continuous \(have been staying\)/);
+assert.match(fbText, /present continuous \('m helping\)/);
+assert.match(fbText, /exclamation with What \/ How \(What a place!\)/);
+assert.match(fbText, /Unit phrases used \(\d+ of \d+\):[^\n]*generous/);
+assert.match(await s.textContent("#ex-gp11 .wfb"), /present perfect continuous \(have been learning\)/);
+await s.locator("#ex-gp12").screenshot({ path: `${SHOTS}/writing-feedback.png` });
+
 step("Мобильная ширина");
 await s.setViewportSize({ width: 390, height: 844 });
 await s.waitForTimeout(500);
-for (const sec of ["warmup", "reading"]) {
+for (const sec of SECS) {
   await s.goto(`${BASE}/index.html#u1/${sec}`); await s.waitForSelector(".ex"); await s.waitForTimeout(400);
   assert.equal(await s.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, sec + " overflow");
 }

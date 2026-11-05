@@ -4,15 +4,15 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, orderBy,
   writeBatch, arrayUnion, arrayRemove, serverTimestamp,
-} from "./fb.js?v=20261025a";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261025a";
+} from "./fb.js?v=20261105a";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261105a";
 import {
   esc, renderBlocks, renderExercise, exercisesOf, isAuto, gradeAuto, buildResult, keyText, norm,
   fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, KIND_LABEL, isTeacherChecked, gradeExercise, wireFlashcards, isManual,
   ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor, readInput, countWords,
-} from "./common.js?v=20261025a";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261025a";
-import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, feedbackHTML, sleep } from "./writing.js?v=20261025a";
+} from "./common.js?v=20261105a";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261105a";
+import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, unitGrammar, grammarUsed, GRAMMAR, feedbackHTML, sleep } from "./writing.js?v=20261105a";
 
 const $ = (s) => document.querySelector(s);
 const ls = {
@@ -403,7 +403,9 @@ async function checkWriting(gid, unitId, exId) {
     const V = await loadVocab();
     // a series or a film: count only the words of the episode with this exercise, not the whole module
     const watch = isWatch(T.units.find((x) => x.id === unitId));
-    const phrases = unitVocabulary(watch ? { sections: content.sections.filter((s) => (s.blocks || []).some((b) => b.id === exId)) } : content);
+    const scope = watch ? { sections: content.sections.filter((s) => (s.blocks || []).some((b) => b.id === exId)) } : content;
+    const phrases = unitVocabulary(scope);
+    const gram = unitGrammar(scope);
     let n = 0, ltFailed = 0;
     for (const s of subs) {
       n++;
@@ -417,6 +419,11 @@ async function checkWriting(gid, unitId, exId) {
         const text = String(texts[it.id] || "");
         if (!text.trim()) continue;
         fb[it.id] = { text, issues: issues[it.id] || [], grammarError, vocab: vocabProfile(text, V, phrases), unitTotal: phrases.length, scope: watch ? "episode" : "unit" };
+        if (gram.length) {
+          const used = grammarUsed(text, gram);
+          Object.assign(fb[it.id], { grammar: used, grammarTotal: gram.length,
+            grammarMissing: gram.filter((g) => !used.some((u) => u.id === g)).map((g) => GRAMMAR[g].label) });
+        }
       }
       await setDoc(doc(db, "exerciseResults", subId(unitId, s.uid)), {
         uid: s.uid, groupId: gid, unitId,

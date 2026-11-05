@@ -2,7 +2,7 @@
 // Octanove C1–C2, Google 10,000 frequency list as a fallback) and use of the unit's vocabulary.
 // The check runs in the teacher's browser when the teacher clicks the button; the result is
 // saved for each student in exerciseResults and shown under their text.
-import { esc } from "./common.js?v=20261025a";
+import { esc } from "./common.js?v=20261105a";
 
 const LT_URL = "https://api.languagetool.org/v2/check";
 const LT_LANG = "en-GB";
@@ -112,6 +112,53 @@ export function unitVocabulary(content) {
   return [...out];
 }
 
+// ------------------------------------------------------------------ the unit's grammar in free writing
+// Each unit lists the structures it teaches ("grammar": ["present-perfect", …] on any block).
+// The check finds them in the student's text with simple patterns and shows one example of each,
+// so the teacher can see at a glance which structures the student actually used.
+const ING_NOT_VERB = new Set(("interesting boring amazing exciting exhausting charming annoying amusing shocking surprising " +
+  "tiring relaxing outgoing caring loving striking willing thing nothing something everything anything king ring morning " +
+  "evening ceiling building wedding clothing meeting feeling good-looking easy-going hard-working eye-catching").split(" "));
+const NOT_PARTICIPLE = new Set("red bed need seed speed shed tired bored interested excited worried wicked naked crooked hooked wrinkled freckled curled".split(" "));
+const PART = "been|done|gone|seen|known|given|taken|made|had|found|thought|told|become|left|felt|brought|begun|kept|held|written|" +
+  "stood|heard|meant|met|paid|sat|spoken|led|read|grown|lost|fallen|sent|built|understood|drawn|broken|spent|risen|driven|bought|" +
+  "worn|chosen|caught|won|forgotten|taught|sold|fought|eaten|slept|flown|drunk|sung|swum|hidden|shaken|stolen|woken|fed|hung|shot|" +
+  "put|come|said|run|cut|let|set|learnt|spelt|burnt|dreamt|smelt|lent|bent|dealt|sought|thrown|hurt|cost|shut|lit|spoilt|swept|wept";
+const BE = "(?:am|is|are|'m|'s|'re|isn't|aren't)";
+const HAVE = "(?:have|has|'ve|haven't|hasn't)";
+const SUBJ = "(?:\\s+(?:i|you|we|they|he|she|it))?";
+const ADV = "(?:\\s+(?:not|never|just|already|ever|always|still|recently|only|really|also|finally))*";
+export const GRAMMAR = {
+  "present-continuous": { label: "present continuous", re: new RegExp(`\\b${BE}${SUBJ}${ADV}\\s+([a-z-]+ing)\\b`, "gi"), skip: (m) => ING_NOT_VERB.has(m[1].toLowerCase()) },
+  "present-perfect": { label: "present perfect", re: new RegExp(`\\b${HAVE}${SUBJ}${ADV}\\s+(?!been\\s+[a-z]+ing\\b)([a-z]+ed|${PART})\\b`, "gi"), skip: (m) => NOT_PARTICIPLE.has(m[1].toLowerCase()) },
+  "present-perfect-continuous": { label: "present perfect continuous", re: new RegExp(`\\b(?:${HAVE}|'s)${SUBJ}${ADV}\\s+been\\s+[a-z]+ing\\b`, "gi") },
+  "comparative": { label: "comparative + than", re: /\b(?:more|less|better|worse|[a-z]+er)\s+(?:[a-z]+\s+)?than\b/gi, skip: (m) => /^(?:rather|other)\b/i.test(m[0]) },
+  "superlative": { label: "superlative", re: /\bthe\s+(?:(?:second|third)\s+)?(?:most|least|best|worst|[a-z]{2,}est)\b/gi,
+    skip: (m) => /\b(?:rest|west|east|interest|forest|test|guest|chest|nest|request|contest|protest|honest|modest)$/i.test(m[0]) },
+  "as-as": { label: "as … as", re: /\bas\s+(?!well\b|soon\b|long\b|far\b|if\b|though\b|a\b)[a-z]+(?:\s+[a-z]+)?\s+as\b/gi },
+  "the-the": { label: "the …er, the …er", re: /\bthe\s+(?:more|less|better|worse|[a-z]+er)\b[^.!?;]{0,60}?,\s*the\s+(?:more|less|better|worse|[a-z]+er)\b/gi },
+  "exclamation": { label: "exclamation with What / How", re: /(?:^|[.!?]\s+|["“]\s*)((?:what|how)\b[^.!?\n]{1,60}!)/gi },
+};
+export function grammarUsed(text, ids = []) {
+  const t = String(text || "").replace(/[’‘]/g, "'");
+  const out = [];
+  for (const id of ids) {
+    const g = GRAMMAR[id];
+    if (!g) continue;
+    g.re.lastIndex = 0;
+    let m, eg = "";
+    while ((m = g.re.exec(t))) { if (!g.skip || !g.skip(m)) { eg = (m[1] && id === "exclamation" ? m[1] : m[0]).trim(); break; } }
+    if (eg) out.push({ id, label: g.label, eg: eg.length > 60 ? eg.slice(0, 57) + "…" : eg });
+  }
+  return out;
+}
+// all structures listed anywhere in the unit (or the episode)
+export function unitGrammar(content) {
+  const out = new Set();
+  for (const s of content?.sections || []) for (const b of s.blocks || []) if (Array.isArray(b.grammar)) b.grammar.forEach((g) => GRAMMAR[g] && out.add(g));
+  return [...out];
+}
+
 // ------------------------------------------------------------------ grammar (LanguageTool)
 // One request per student: all items of the exercise are sent together and split back.
 export async function grammarCheck(texts) {
@@ -166,6 +213,7 @@ export function feedbackHTML(fb, { checkedAt } = {}) {
     ${v ? `<div class="wfb-v"><span class="muted">${v.words} words</span> ${bars}</div>
       ${v.high.length ? `<p class="wfb-line"><b>Words at B2 and above:</b> ${v.high.map((x) => `${esc(x.w)} <small>${x.l}</small>`).join(", ")}</p>` : ""}
       ${fb.unitTotal ? `<p class="wfb-line"><b>${fb.scope === "episode" ? "Phrases from this episode used" : "Unit phrases used"} (${v.unitUsed.length} of ${fb.unitTotal}):</b> ${v.unitUsed.length ? v.unitUsed.map(esc).join(", ") : "none yet"}</p>` : ""}
+      ${fb.grammarTotal ? `<p class="wfb-line"><b>Unit grammar used (${(fb.grammar || []).length} of ${fb.grammarTotal}):</b> ${(fb.grammar || []).length ? fb.grammar.map((g) => `${esc(g.label)} <i>(${esc(g.eg)})</i>`).join(", ") : "none yet"}${fb.grammarMissing?.length ? ` <span class="muted">· not used: ${fb.grammarMissing.map(esc).join(", ")}</span>` : ""}</p>` : ""}
       ${v.offList.length ? `<p class="wfb-line muted">Not in the word lists (names, rare words or misspellings): ${v.offList.map(esc).join(", ")}</p>` : ""}` : ""}
     <p class="wfb-src">Grammar suggestions by <a href="https://languagetool.org" target="_blank">LanguageTool</a> · vocabulary levels from the CEFR-J Wordlist and the Octanove Vocabulary Profile</p>
   </div>`;

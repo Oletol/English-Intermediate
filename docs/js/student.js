@@ -4,15 +4,15 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, query, orderBy,
   serverTimestamp,
-} from "./fb.js?v=20261025a";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261025a";
+} from "./fb.js?v=20261105a";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261105a";
 import {
   esc, renderBlocks, readInput, fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, exercisesOf, isAuto,
   isTeacherChecked, wireFlashcards, countWords,
   ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor,
-} from "./common.js?v=20261025a";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261025a";
-import { feedbackHTML } from "./writing.js?v=20261025a";
+} from "./common.js?v=20261105a";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261105a";
+import { feedbackHTML } from "./writing.js?v=20261105a";
 
 const $ = (s) => document.querySelector(s);
 const S = {
