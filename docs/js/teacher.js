@@ -4,15 +4,15 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, orderBy,
   writeBatch, arrayUnion, arrayRemove, serverTimestamp,
-} from "./fb.js?v=20261105a";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261105a";
+} from "./fb.js?v=20261114a";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261114a";
 import {
   esc, renderBlocks, renderExercise, exercisesOf, isAuto, gradeAuto, buildResult, keyText, norm,
   fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, KIND_LABEL, isTeacherChecked, gradeExercise, wireFlashcards, isManual,
   ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor, readInput, countWords,
-} from "./common.js?v=20261105a";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261105a";
-import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, unitGrammar, grammarUsed, GRAMMAR, feedbackHTML, sleep } from "./writing.js?v=20261105a";
+} from "./common.js?v=20261114a";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261114a";
+import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, unitGrammar, grammarUsed, GRAMMAR, feedbackHTML, sleep } from "./writing.js?v=20261114a";
 
 const $ = (s) => document.querySelector(s);
 const ls = {
@@ -504,8 +504,16 @@ document.addEventListener("change", (e) => {
   if (e.target.id === "inc-drafts") { T.includeDrafts = e.target.checked; render(true); }
   if (e.target.id === "g-filter") { T.groupFilter = e.target.value; render(true); }
   if (e.target.matches("select[data-move]")) guard(async () => {
-    await updateDoc(doc(db, "users", e.target.dataset.move), { groupId: e.target.value });
-    toast("The student has been moved to another group.");
+    const uid = e.target.dataset.move, to = e.target.value;
+    const st = T.users.find((x) => x.uid === uid);
+    const from = st?.groupId;
+    if (!to || to === from) return;
+    const gTo = T.groups.find((g) => g.id === to);
+    if (!confirm(`Move ${st?.name || "the student"} to the group “${gTo?.name || to}”?\nTheir answers, marks and test attempts move too, and the units and episodes open for them now stay open in the new group.`)) {
+      e.target.value = from; return;
+    }
+    const n = await moveStudent(uid, from, to);
+    toast(`The student has been moved to another group${n ? ` with ${n} ${n === 1 ? "piece" : "pieces"} of work` : ""}.`);
     await loadAllUsers();
   });
   if (e.target.id === "import-file") {
@@ -923,6 +931,44 @@ function viewGroups() {
     <td><button class="btn small danger" data-act="remove-student" data-uid="${esc(u.uid)}">Remove from course</button></td></tr>`).join("")
     || `<tr><td colspan="4" class="muted">${T.usersLoaded ? "No students" : "Loading…"}</td></tr>`}</table>
   <p class="muted">Removing a student deletes their profile and all their answers, marks and test attempts. The student can no longer open the course with this account.</p>`;
+}
+
+// Moving a student to another group: their answers, results and test attempts are stored with the
+// group id, so they move too; what was open (or already checked) for them in the old group is added
+// to the new group, so the student keeps seeing the same units and episodes.
+async function moveStudent(uid, from, to) {
+  const COLLS = ["submissions", "exerciseResults", "results", "testAttempts", "testResults"];
+  const snaps = await Promise.all(COLLS.map((c) => getDocs(query(collection(db, c), where("uid", "==", uid)))));
+  const gFrom = T.groups.find((g) => g.id === from), gTo = T.groups.find((g) => g.id === to);
+  const units = new Set(), tests = new Set();
+  const batch = writeBatch(db);
+  let moved = 0;
+  snaps.forEach((s, i) => s.docs.forEach((d) => {
+    const x = d.data();
+    if (x.unitId) units.add(x.unitId);
+    if (x.testKey) tests.add(x.testKey);
+    if (x.groupId === to) return;
+    batch.update(doc(db, COLLS[i], d.id), { groupId: to });
+    if (COLLS[i] === "submissions") moved++;
+  }));
+  if (gFrom && gTo) {
+    // what the student could open before stays open; checked exercises and released results only for their work
+    const upd = {};
+    if (gFrom.openUnits.length) upd.openUnits = arrayUnion(...gFrom.openUnits);
+    for (const [u, sec] of Object.entries(gFrom.openSections || {})) if (sec?.length) upd[`openSections.${u}`] = arrayUnion(...sec);
+    for (const u of units) {
+      const ex = gFrom.releasedEx?.[u] || [], fb = gFrom.feedbackEx?.[u] || [];
+      if (ex.length) upd[`releasedEx.${u}`] = arrayUnion(...ex);
+      if (fb.length) upd[`feedbackEx.${u}`] = arrayUnion(...fb);
+    }
+    const rel = gFrom.releasedUnits.filter((x) => units.has(x));
+    if (rel.length) upd.releasedUnits = arrayUnion(...rel);
+    for (const k of tests) if (gFrom.tests?.[k] && !gTo.tests?.[k]) upd[`tests.${k}`] = gFrom.tests[k];
+    if (Object.keys(upd).length) batch.update(doc(db, "groups", to), upd);
+  }
+  batch.update(doc(db, "users", uid), { groupId: to });
+  await batch.commit();
+  return moved;
 }
 
 let loadingUsers = false;

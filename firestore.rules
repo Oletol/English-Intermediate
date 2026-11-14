@@ -164,7 +164,10 @@ service cloud.firestore {
                 .hasAny(releasedEx(myGroupId(), resource.data.unitId)))
         || (isTeacher()                                 // «вернуть на доработку»
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'returnNote', 'returnedAt'])
-          && request.resource.data.status == 'draft');
+          && request.resource.data.status == 'draft')
+        || (isTeacher()                                 // перенос студента в другую группу
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['groupId'])
+          && exists(docPath('groups', request.resource.data.groupId)));
 
       allow delete: if isTeacher();
     }
@@ -217,7 +220,10 @@ service cloud.firestore {
           && testOpenForMe(resource.data.testKey)
           && request.time <= resource.data.startedAt
                + duration.value(int(testCfg(myGroupId(), resource.data.testKey).get('minutes', 0) * 60) + 30, 's'))
-        || (isTeacher() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
+        || (isTeacher() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']))
+        || (isTeacher()                                 // перенос студента в другую группу
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['groupId'])
+          && exists(docPath('groups', request.resource.data.groupId)));
 
       allow delete: if isTeacher();      // «разрешить новую попытку»
     }

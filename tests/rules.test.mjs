@@ -61,6 +61,20 @@ test('регистрация: только с существующим кодо�
 test('преподаватель переводит студента в другую группу', async () => {
   await assertSucceeds(updateDoc(doc(as(T), 'users', A), { groupId: 'G2' }));
 });
+test('при переводе в другую группу преподаватель переносит работы студента', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'submissions', `u1__${A}`), { uid: A, groupId: 'G1', unitId: 'u1', answers: { e1: { 1: 'x' } }, status: 'submitted' });
+    await setDoc(doc(db, 'testAttempts', `u1--t1__${A}`), { uid: A, groupId: 'G1', testKey: 'u1--t1', answers: {}, status: 'submitted' });
+  });
+  // студент сам группу в своих работах не меняет
+  await assertFails(updateDoc(doc(as(A), 'submissions', `u1__${A}`), { groupId: 'G2' }));
+  // преподаватель – только в существующую группу и не трогая ответы
+  await assertFails(updateDoc(doc(as(T), 'submissions', `u1__${A}`), { groupId: 'NOPE' }));
+  await assertFails(updateDoc(doc(as(T), 'submissions', `u1__${A}`), { groupId: 'G2', answers: {} }));
+  await assertSucceeds(updateDoc(doc(as(T), 'submissions', `u1__${A}`), { groupId: 'G2' }));
+  await assertSucceeds(updateDoc(doc(as(T), 'testAttempts', `u1--t1__${A}`), { groupId: 'G2' }));
+});
 
 // ---------- доступ к контенту ----------
 test('удаление студента из курса: может только преподаватель, со всеми работами', async () => {
