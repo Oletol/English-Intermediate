@@ -1,4 +1,4 @@
-// Elementary EL4 (S3E16 For All You Know): открывается отдельно от EL2 и EL3; ответы, проверка, подсчёт лексики только этой серии.
+// Elementary EL5 (S3E16 For All You Know): открывается отдельно от EL1–EL4; ответы, проверка, подсчёт лексики только этой серии.
 // Запуск: python3 -m http.server 5055 -d docs &  node tests/watch.e2e.mjs
 import { chromium } from "playwright";
 import { readFileSync, mkdirSync } from "node:fs";
@@ -68,7 +68,7 @@ await t.click(`[data-act=toggle-sec][data-unit=w1][data-sec=${EP}]`);
 await s.waitForSelector('#watch-nav .sb-uh[data-unit="w1"]', { timeout: 5000 });
 await s.click('#watch-nav .sb-uh[data-unit="w1"]');
 assert.equal(await s.locator("#watch-nav .sb-item").count(), 1, "видна только открытая серия");
-assert.equal((await s.textContent("#watch-nav .sb-item .n")).trim(), "EL4");
+assert.equal((await s.textContent("#watch-nav .sb-item .n")).trim(), "EL5");
 await s.goto(`${BASE}/index.html#w1/s1e14`);
 await s.waitForSelector("text=This episode is not open yet");
 
@@ -125,5 +125,5 @@ for (const sec of [EP]) {
   assert.equal(await s.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, sec + " overflow");
 }
 assert.deepEqual(errors, []);
-console.log("\nELEMENTARY EL4: ВСЕ ШАГИ ПРОЙДЕНЫ");
+console.log("\nELEMENTARY EL5: ВСЕ ШАГИ ПРОЙДЕНЫ");
 await browser.close();
