@@ -1,15 +1,15 @@
-// Elementary EL1 (S1E11 Possibility Two): открывается отдельно от EL2–EL4; ответы, проверка, подсчёт лексики только этой серии.
+// Elementary EL4 (S1E17 Possibility Two): открывается отдельно от EL1–EL3 и EL5; ответы, проверка, подсчёт лексики только этой серии.
 // Запуск: python3 -m http.server 5055 -d docs &  node tests/watch.e2e.mjs
 import { chromium } from "playwright";
 import { readFileSync, mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-const BASE = "http://127.0.0.1:5055", SHOTS = "/tmp/shots-e11";
+const BASE = "http://127.0.0.1:5055", SHOTS = "/tmp/shots-e17";
 mkdirSync(SHOTS, { recursive: true });
 const mock = readFileSync(new URL("./mock-fb.js", import.meta.url), "utf8");
 const course = readFileSync(new URL("../content-private/course.json", import.meta.url), "utf8");
 const C = JSON.parse(course);
 const W0 = C.units.find((u) => u.id === "w1");
-const EP = "s1e11";
+const EP = "s1e17";
 const W = { sections: W0.sections.filter((x) => x.id === EP) };
 const keyOf = (id) => W.sections.flatMap((s) => s.blocks).find((b) => b.id === id);
 const first = (a) => (Array.isArray(a) ? a[0] : a);
@@ -68,7 +68,7 @@ await t.click(`[data-act=toggle-sec][data-unit=w1][data-sec=${EP}]`);
 await s.waitForSelector('#watch-nav .sb-uh[data-unit="w1"]', { timeout: 5000 });
 await s.click('#watch-nav .sb-uh[data-unit="w1"]');
 assert.equal(await s.locator("#watch-nav .sb-item").count(), 1, "видна только открытая серия");
-assert.equal((await s.textContent("#watch-nav .sb-item .n")).trim(), "EL1");
+assert.equal((await s.textContent("#watch-nav .sb-item .n")).trim(), "EL4");
 await s.goto(`${BASE}/index.html#w1/s1e14`);
 await s.waitForSelector("text=This episode is not open yet");
 
@@ -110,11 +110,11 @@ const fb = await s.textContent("#ex-e11vp6 .wfb");
 const m = fb.match(/Phrases from this episode used \((\d+) of (\d+)\)/);
 assert.ok(m, "подпись про фразы серии: " + fb.slice(0, 300));
 assert.equal(m[2], "25", "только 25 фраз этой серии");
-assert.ok(!/go on the lam|right a wrong/.test(fb.split("used")[1].split("Not in")[0]), "фразы EL2 не засчитаны");
+assert.ok(!/go on the lam|right a wrong/.test(fb.split("used")[1].split("Not in")[0]), "фразы EL1 не засчитаны");
 console.log("   ", fb.match(/Phrases from this episode used[^\n]*/)[0].slice(0, 160));
-await s.screenshot({ path: `${SHOTS}/student-e11.png`, fullPage: true });
+await s.screenshot({ path: `${SHOTS}/student-e17.png`, fullPage: true });
 await t.goto(`${BASE}/teacher.html#w1/${EP}`); await t.waitForSelector(".keyhint");
-await t.screenshot({ path: `${SHOTS}/teacher-e11.png`, fullPage: true });
+await t.screenshot({ path: `${SHOTS}/teacher-e17.png`, fullPage: true });
 assert.equal(/[→←⤮»«▼›]/.test(await s.evaluate(() => document.body.innerText)), false, "нет стрелок");
 
 step("Мобильная ширина");
@@ -125,5 +125,5 @@ for (const sec of [EP]) {
   assert.equal(await s.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, sec + " overflow");
 }
 assert.deepEqual(errors, []);
-console.log("\nELEMENTARY EL1: ВСЕ ШАГИ ПРОЙДЕНЫ");
+console.log("\nELEMENTARY EL4: ВСЕ ШАГИ ПРОЙДЕНЫ");
 await browser.close();

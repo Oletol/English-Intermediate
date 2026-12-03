@@ -110,7 +110,7 @@ const fb = await s.textContent("#ex-e316vp6 .wfb");
 const m = fb.match(/Phrases from this episode used \((\d+) of (\d+)\)/);
 assert.ok(m, "подпись про фразы серии: " + fb.slice(0, 300));
 assert.equal(m[2], "25", "только 25 фраз этой серии");
-assert.ok(!/go on the lam|right a wrong/.test(fb.split("used")[1].split("Not in")[0]), "фразы EL2 не засчитаны");
+assert.ok(!/go on the lam|right a wrong/.test(fb.split("used")[1].split("Not in")[0]), "фразы EL1 не засчитаны");
 console.log("   ", fb.match(/Phrases from this episode used[^\n]*/)[0].slice(0, 160));
 await s.screenshot({ path: `${SHOTS}/student-e316.png`, fullPage: true });
 await t.goto(`${BASE}/teacher.html#w1/${EP}`); await t.waitForSelector(".keyhint");

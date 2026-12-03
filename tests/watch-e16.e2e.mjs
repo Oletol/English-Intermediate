@@ -1,4 +1,4 @@
-// Elementary EL4 (S1E16 Details): открывается отдельно от EL1–EL3 и EL5; ответы, проверка, подсчёт лексики только этой серии.
+// Elementary EL3 (S1E16 Details): открывается отдельно от EL1, EL2, EL4 и EL5; ответы, проверка, подсчёт лексики только этой серии.
 // Запуск: python3 -m http.server 5055 -d docs &  node tests/watch-e16.e2e.mjs
 import { chromium } from "playwright";
 import { readFileSync, mkdirSync } from "node:fs";
@@ -68,7 +68,7 @@ await t.click(`[data-act=toggle-sec][data-unit=w1][data-sec=${EP}]`);
 await s.waitForSelector('#watch-nav .sb-uh[data-unit="w1"]', { timeout: 5000 });
 await s.click('#watch-nav .sb-uh[data-unit="w1"]');
 assert.equal(await s.locator("#watch-nav .sb-item").count(), 1, "видна только открытая серия");
-assert.equal((await s.textContent("#watch-nav .sb-item .n")).trim(), "EL4");
+assert.equal((await s.textContent("#watch-nav .sb-item .n")).trim(), "EL3");
 await s.goto(`${BASE}/index.html#w1/s1e14`);
 await s.waitForSelector("text=This episode is not open yet");
 
@@ -110,7 +110,7 @@ const fb = await s.textContent("#ex-e16vp6 .wfb");
 const m = fb.match(/Phrases from this episode used \((\d+) of (\d+)\)/);
 assert.ok(m, "подпись про фразы серии: " + fb.slice(0, 300));
 assert.equal(m[2], "25", "только 25 фраз этой серии");
-assert.ok(!/pull through|dead broke/.test(fb.split("used")[1].split("Not in")[0]), "фразы EL3 не засчитаны");
+assert.ok(!/pull through|dead broke/.test(fb.split("used")[1].split("Not in")[0]), "фразы EL2 не засчитаны");
 console.log("   ", fb.match(/Phrases from this episode used[^\n]*/)[0].slice(0, 160));
 await s.screenshot({ path: `${SHOTS}/student-e16.png`, fullPage: true });
 await t.goto(`${BASE}/teacher.html#w1/${EP}`); await t.waitForSelector(".keyhint");
@@ -125,5 +125,5 @@ for (const sec of [EP]) {
   assert.equal(await s.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, sec + " overflow");
 }
 assert.deepEqual(errors, []);
-console.log("\nELEMENTARY EL4: ВСЕ ШАГИ ПРОЙДЕНЫ");
+console.log("\nELEMENTARY EL3: ВСЕ ШАГИ ПРОЙДЕНЫ");
 await browser.close();
