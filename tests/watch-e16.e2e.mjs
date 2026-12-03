@@ -1,4 +1,4 @@
-// Elementary EL3 (S1E16 Details): открывается отдельно от EL1, EL2, EL4 и EL5; ответы, проверка, подсчёт лексики только этой серии.
+// Elementary EL3 (S1E16 Details): открывается отдельно от EL1, EL2, EL4, EL5 и EL6; ответы, проверка, подсчёт лексики только этой серии.
 // Запуск: python3 -m http.server 5055 -d docs &  node tests/watch-e16.e2e.mjs
 import { chromium } from "playwright";
 import { readFileSync, mkdirSync } from "node:fs";
