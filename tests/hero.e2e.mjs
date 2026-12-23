@@ -32,10 +32,10 @@ await t.evaluate((c) => { document.querySelector("#import-text").value = c; }, c
 await t.click("[data-act=import]"); await t.waitForSelector('#watch-nav .sb-uh[data-unit="w1"]');
 
 step("Юнит, импортированный до игры, получает указатель упражнений сам");
-assert.ok((await dbOf(t))["units/u1"].game.ex.gp1, "импорт пишет указатель");
+assert.ok((await dbOf(t))["units/u1"].game.ex.gp1b, "импорт пишет указатель");
 await t.evaluate(() => { const d = JSON.parse(localStorage.getItem("mock:db")); delete d["units/u1"].game; localStorage.setItem("mock:db", JSON.stringify(d)); });
 await t.reload();
-await t.waitForFunction(() => JSON.parse(localStorage.getItem("mock:db"))["units/u1"].game?.ex?.gp1);
+await t.waitForFunction(() => JSON.parse(localStorage.getItem("mock:db"))["units/u1"].game?.ex?.gp1b);
 
 step("Выбор персонажа");
 const s = await page("/index.html");
@@ -46,8 +46,8 @@ await s.click('[data-hero="pick"][data-id="elf-m"]'); await s.click('[data-hero=
 await s.waitForSelector(".doll.elf-m"); await s.waitForSelector(".hero-mini .hero-face");
 
 step("Ответы ждут проверки, опыта ещё нет");
-const exs = W.sections.find((x) => x.id === "grammar1").blocks.filter((b) => b.type === "exercise");
-await s.goto(`${BASE}/index.html#u1/grammar1`); await s.waitForSelector("#ex-gp1");
+const exs = W.sections.find((x) => x.id === "grammar1").blocks.filter((b) => b.type === "exercise" && !b.old);
+await s.goto(`${BASE}/index.html#u1/grammar1`); await s.waitForSelector("#ex-gp1b");
 const sel = (ex, it) => `[data-ex="${ex}"][data-item="${it}"]`;
 for (const ex of exs) for (const it of ex.items) {
   const v = ex.kind === "open" ? "The Hadza are living near the lake and they have been hunting there for years. ".repeat(ex.minWords ? 7 : 1) : first(it.answer);

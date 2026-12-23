@@ -52,32 +52,32 @@ assert.match(await t.textContent(".characterName"), /Boris/); assert.match(await
 assert.equal(await t.locator("#view-as select").inputValue(), "S2"); await shot(t, "2-student-view-hero");
 await t.click(".owned .socket >> nth=0"); await t.waitForSelector(".hero-toast"); 
 await t.goto(`${BASE}/index.html?as=S2#hero/talents`); await t.click('[data-hero="talent"][data-id="speech"]'); await t.click('[data-hero="learn"]');
-await t.goto(`${BASE}/index.html?as=S2#u1/grammar1`); await t.waitForSelector("#ex-gp1");
-assert.ok(await t.locator("#ex-gp1 [data-item]").first().isDisabled()); assert.ok(await t.locator("#submit-unit").isDisabled());
+await t.goto(`${BASE}/index.html?as=S2#u1/grammar1`); await t.waitForSelector("#ex-gp1b");
+assert.ok(await t.locator("#ex-gp1b [data-item]").first().isDisabled()); assert.ok(await t.locator("#submit-unit").isDisabled());
 await t.waitForTimeout(1500); assert.equal(await raw(t), before, "просмотр не меняет базу");
 
 step("Ответы студента видны сразу");
-await t.selectOption("#view-as select", "S1"); await t.waitForFunction(() => location.search === "?as=S1"); await t.waitForSelector("#ex-gp1");
-await s.goto(`${BASE}/index.html#u1/grammar1`); const f = s.locator("#ex-gp1 [data-item]").first(); await f.waitFor();
+await t.selectOption("#view-as select", "S1"); await t.waitForFunction(() => location.search === "?as=S1"); await t.waitForSelector("#ex-gp1b");
+await s.goto(`${BASE}/index.html#u1/grammar1`); const f = s.locator("#ex-gp1b [data-item]").first(); await f.waitFor();
 const tag = await f.evaluate((e) => (e.tagName === "SELECT" ? "select" : e.type)); assert.notEqual(tag, "radio");
 if (tag === "select") await f.selectOption({ index: 1 }); else await f.fill("have been");
 const val = await f.inputValue();
-await t.waitForFunction((v) => document.querySelector("#ex-gp1 [data-item]").value === v, val); await shot(t, "3-student-view-unit");
+await t.waitForFunction((v) => document.querySelector("#ex-gp1b [data-item]").value === v, val); await shot(t, "3-student-view-unit");
 await t.click("#view-as a"); await t.waitForSelector(".ex-dates"); assert.equal(await t.inputValue("#ctx-student"), "S1"); assert.match(t.url(), /teacher\.html#u1\/grammar1/);
 
 step("Даты: по одному упражнению, по странице, очистка, журнал");
 const dates = async () => (await dbOf(t))["groups/ANNA"].dates?.u1 || {};
-await t.fill('input[data-date="done"][data-dex="gp1"]', "2026-12-20"); await t.waitForTimeout(150);
-await t.click('[data-act="date-today"][data-kind="set"][data-ex="gp1"]'); await t.waitForTimeout(150);
+await t.fill('input[data-date="done"][data-dex="gp1b"]', "2026-12-20"); await t.waitForTimeout(150);
+await t.click('[data-act="date-today"][data-kind="set"][data-ex="gp1b"]'); await t.waitForTimeout(150);
 const today = await t.inputValue("#page-date");
-assert.deepEqual((await dates()).gp1, { done: "2026-12-20", set: today });
-assert.equal(await t.inputValue('input[data-date="set"][data-dex="gp1"]'), today);
+assert.deepEqual((await dates()).gp1b, { done: "2026-12-20", set: today });
+assert.equal(await t.inputValue('input[data-date="set"][data-dex="gp1b"]'), today);
 await t.click('[data-act="date-page"][data-kind="done"]'); await t.waitForTimeout(200);
-const d = await dates(); assert.equal(d.gp1.done, "2026-12-20", "старая дата остаётся"); assert.ok(Object.values(d).filter((x) => x.done === today).length > 2);
+const d = await dates(); assert.equal(d.gp1b.done, "2026-12-20", "старая дата остаётся"); assert.ok(Object.values(d).filter((x) => x.done === today).length > 2);
 await shot(t, "4-dates"); await t.locator(".ex-bar").nth(0).scrollIntoViewIfNeeded(); await t.locator(".ex-bar").nth(0).evaluate((e) => e.scrollIntoView({ block: "center" })); await shot(t, "4b-dates");
 await t.goto(`${BASE}/teacher.html#tools/dates`); await t.waitForSelector(".day"); assert.equal(await t.locator(".day").count(), 2); await shot(t, "5-journal");
 await t.goto(`${BASE}/teacher.html#u1/grammar1`); await t.waitForSelector(".ex-dates");
-await t.fill('input[data-date="set"][data-dex="gp1"]', ""); await t.waitForTimeout(150); assert.equal((await dates()).gp1.set, "");
+await t.fill('input[data-date="set"][data-dex="gp1b"]', ""); await t.waitForTimeout(150); assert.equal((await dates()).gp1b.set, "");
 
 step("Без выбранного студента – список; студент с ?as видит только себя");
 await t.goto(`${BASE}/index.html`); await t.waitForSelector('a[href="index.html?as=S3"]'); assert.ok(await t.locator("#hero-nav").isHidden()); await shot(t, "6-choose");

@@ -4,28 +4,31 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, query, orderBy, getDocs,
   serverTimestamp,
-} from "./fb.js?v=20261223c";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261223c";
+} from "./fb.js?v=20261223d";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261223d";
 import {
-  esc, renderBlocks, readInput, fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, exercisesOf, isAuto,
+  esc, renderBlocks, readInput, fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, isAuto,
   isTeacherChecked, wireFlashcards, countWords,
+  currentExercises, hasAnswers, talkDone, shortDay, localISO,
   ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor,
-} from "./common.js?v=20261223c";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261223c";
-import { feedbackHTML } from "./writing.js?v=20261223c";
-import { startHero, stopHero, syncHero, renderHeroNav, renderHeroPage, heroInvite, wireHero, countAnswer, saveActivity } from "./hero.js?v=20261223c";
+} from "./common.js?v=20261223d";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261223d";
+import { feedbackHTML } from "./writing.js?v=20261223d";
+import "./speaking.js?v=20261223d";
+import { startHero, stopHero, syncHero, renderHeroNav, renderHeroPage, heroInvite, wireHero, countAnswer, saveActivity } from "./hero.js?v=20261223d";
 
 const $ = (s) => document.querySelector(s);
 // Student view for the teacher: index.html?as=<student uid>. The page shows what this student sees,
 // live, and writes nothing to the database.
 const AS = new URLSearchParams(location.search).get("as");
 const S = {
-  user: null, uid: null, view: false, viewHtml: "", profile: null, group: null, units: [],
+  user: null, uid: null, view: false, frame: "", profile: null, group: null, units: [],
   content: {},   // unitId -> content | null (нет доступа)
   sub: {},       // unitId -> {answers, status, updatedAt, dirty}
   result: {},    // unitId -> result | null
   exr: {},       // unitId -> results of exercises the teacher has checked one by one
   exrVer: 0,
+  ansVer: 0,     // grows when answers come from the server, not from the page
   // timed tests: testKey -> attempt | null, content | null, result | null, local answers
   att: {}, attUnsub: {}, tcontent: {}, tres: {}, tresUnsub: {}, tdraft: {},
   unsub: [], unitUnsub: {}, resultUnsub: {},
@@ -215,11 +218,17 @@ function ensureUnit(unitId) {
     } else if (!snap.metadata.hasPendingWrites) {
       // обновляем статус; ответы — только если у нас нет несохранённых правок
       Object.assign(cur, { status: server.status, submittedAt: server.submittedAt, updatedAt: server.updatedAt || cur.updatedAt, returnNote: server.returnNote, returnedAt: server.returnedAt });
-      if (!cur.dirty) cur.answers = server.answers || {};
+      if (!cur.dirty && !sameAnswers(cur.answers, server.answers)) { cur.answers = server.answers || {}; S.ansVer++; }
     }
     syncUnitSubscriptions();
     renderNav(); renderMain();
   }, () => { S.sub[unitId] ??= { answers: {}, status: "none", dirty: false }; renderMain(); });
+}
+
+// the same answers, whatever the order of the keys and the empty fields
+function sameAnswers(a, b) {
+  const flat = (x) => Object.entries(x || {}).flatMap(([ex, o]) => Object.entries(o || {}).filter(([, v]) => String(v ?? "") !== "").map(([k, v]) => JSON.stringify([ex, k, v]))).sort().join();
+  return flat(a) === flat(b);
 }
 
 // ------------------------------------------------------------------ routing
@@ -335,7 +344,7 @@ function renderMain() {
     renderUnitBar(unit, sub, released, res);
     return;
   }
-  const html = `<header class="page-h"><div class="pe">${esc(unitLbl(unit))} &middot; ${secNo(unit, secIdx)}</div>
+  const page = (answers) => `<header class="page-h"><div class="pe">${esc(unitLbl(unit))} &middot; ${secNo(unit, secIdx)}</div>
       <h2>${esc(sec.title)}</h2>${meta.subtitle || sec.subtitle ? `<p class="pl">${esc(meta.subtitle || sec.subtitle)}</p>` : ""}</header>`
     + renderBlocks(sec.blocks, (ex) => {
       const exDone = relEx.includes(ex.id);   // the teacher has checked this exercise
@@ -344,21 +353,53 @@ function renderMain() {
       const fbAt = S.exr[unit.id]?.feedbackAt?.[ex.id];
       return {
         itemExtra: fb ? (itemId) => feedbackHTML(fb[itemId], { checkedAt: fmtTime(fbAt) }) : null,
-        answers: sub.answers?.[ex.id] || {},
+        answers: answers?.[ex.id] || {},
+        speech: answers?._speech?.[ex.id],
         readOnly: readOnly || exDone || S.view,
         auto: res ? (isAuto(ex) ? res.auto?.[ex.id] || {} : null) : exDone ? S.exr[unit.id]?.items?.[ex.id] || {} : undefined,
         manual: res?.manual?.[ex.id],
         showPending: !!res,
         tag: ex.check === "teacher" && !res ? (exDone ? "Checked" : fb ? "Feedback ready – you can correct your text" : "Checked by your teacher") : "",
       };
-    }, secNo(unit, secIdx)) + pagerHTML(unit, c, sec);
-  // the teacher is only looking: keep the page (cards, audio) as it is until something really changes
-  if (!S.view || content.dataset.view !== viewKey || S.viewHtml !== html) content.innerHTML = html;
-  S.viewHtml = html;
+    }, secNo(unit, secIdx), {
+      showOld: (b) => hasAnswers(sub.answers, b.id),
+      talk: (b) => ({ foot: talkFoot(b.id, talkDone(answers, b.id), readOnly || S.view) }),
+    }) + pagerHTML(unit, c, sec);
+  // Keep the page (a recording that is playing, open cards) as it is until something really changes.
+  // The student's own typing is on the page already, so only answers that came from the server count.
+  const html = page(sub.answers), frame = S.view ? html : page({}) + S.ansVer;
+  if (content.dataset.view !== viewKey || S.frame !== frame) {
+    const same = content.dataset.view === viewKey && content.querySelector("details.old-ex")?.open;
+    content.innerHTML = html;
+    if (same) content.querySelector("details.old-ex")?.setAttribute("open", "");
+  }
+  S.frame = frame;
   content.dataset.view = viewKey;
   content.dataset.unit = unit.id;
   renderUnitBar(unit, sub, released, res);
 }
+
+// Done under the questions for discussion: the date goes to the teacher's statistics
+function talkFoot(id, done, closed) {
+  return `<button type="button" class="btn small ${done ? "good" : ""}" data-done="${esc(id)}" aria-pressed="${!!done}" ${closed ? "disabled" : ""}>${done ? "✓ Done" : "Done"}</button>
+    <span class="muted">${done ? shortDay(done) + (closed ? "" : " · click again to undo") : closed ? "" : "Click when you have talked about these questions."}</span>`;
+}
+$("#content").addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-done]");
+  const unitId = $("#content").dataset.unit, sub = S.sub[unitId];
+  if (!b || b.disabled || S.view || !sub) return;
+  const id = b.dataset.done, before = talkDone(sub.answers, id), v = before ? "" : localISO();
+  sub.answers ??= {};
+  sub.answers[id] = { done: v };
+  countAnswer(unitId, id, "done", before, v);
+  sub.dirty = true;
+  writeLocal(unitId, sub.answers);
+  const foot = b.parentElement;
+  foot.innerHTML = talkFoot(id, v, false);
+  foot.querySelector("button").focus({ preventScroll: true });
+  setSaveState("Editing…");
+  scheduleSave(unitId);
+});
 
 function pagerHTML(unit, c, sec) {
   // only sections the student can open (episodes of a series are opened one by one)
@@ -409,7 +450,7 @@ function onAnswer(e) {
   sub.answers ??= {};
   sub.answers[el.dataset.ex] ??= {};
   if (sub.answers[el.dataset.ex][el.dataset.item] === v) return;
-  countAnswer(unitId, el.dataset.ex, el.dataset.item, sub.answers[el.dataset.ex][el.dataset.item], v);
+  if (el.dataset.ex !== "_speech") countAnswer(unitId, el.dataset.ex, el.dataset.item, sub.answers[el.dataset.ex][el.dataset.item], v);
   sub.answers[el.dataset.ex][el.dataset.item] = v;
   sub.dirty = true;
   writeLocal(unitId, sub.answers);
@@ -463,8 +504,9 @@ window.addEventListener("pagehide", () => flushSave());
 
 async function submitUnit(unitId) {
   const c = S.content[unitId], sub = S.sub[unitId];
-  const total = exercisesOf(c).reduce((n, ex) => n + (ex.items || []).length, 0);
-  const filled = exercisesOf(c).reduce((n, ex) => n + (ex.items || []).filter((it) => String(sub.answers?.[ex.id]?.[it.id] ?? "").trim()).length, 0);
+  const exs = currentExercises(c);
+  const total = exs.reduce((n, ex) => n + (ex.items || []).length, 0);
+  const filled = exs.reduce((n, ex) => n + (ex.items || []).filter((it) => String(sub.answers?.[ex.id]?.[it.id] ?? "").trim()).length, 0);
   if (!confirm(`Submit your work? You have answered ${filled} of ${total} items.\nYou will not be able to change your answers after submitting.`)) return;
   clearTimeout(saveTimer);
   sub.dirty = true;

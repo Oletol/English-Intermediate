@@ -1,7 +1,7 @@
 // How the hero, the equipment and the talent tree are drawn. Used by the student page and the Teacher's Edition.
-import { esc } from "./common.js?v=20261223c";
-import { HEROES, SCHOOLS, TALENTS, RANKS, PASS, XP, POINTS_PER_LEVEL, RELICS, SLOTS, TIERS, ITEMS, ITEM, SCENES, MOUNTS, PORTRAITS, PORTRAIT_LEVELS } from "./game-config.js?v=20261223c";
-import { talentState, priceOf, levelFor, canBuy } from "./game.js?v=20261223c";
+import { esc } from "./common.js?v=20261223d";
+import { HEROES, SCHOOLS, TALENTS, RANKS, PASS, XP, POINTS_PER_LEVEL, RELICS, SLOTS, TIERS, ITEMS, ITEM, SCENES, MOUNTS, PORTRAITS, PORTRAIT_LEVELS } from "./game-config.js?v=20261223d";
+import { talentState, priceOf, levelFor, canBuy } from "./game.js?v=20261223d";
 
 const IMG = "img/game/";
 const url = (n) => new URL(`${IMG}${n}.webp`, document.baseURI).href;

@@ -9,7 +9,8 @@
 
 - `docs/` — публичный сайт: `index.html` (тетрадь студента), `teacher.html` (Teacher's Edition),
   `css/course.css` (стили), `css/fonts.css` и `fonts/` (шрифты Onest, Literata, JetBrains Mono с лицензиями OFL),
-  `img/` (логотип «Чердака»), `js/` (код), `data/vocab-levels.json` (уровни слов), `media/u1/` (картинки и аудио юнита).
+  `img/` (логотип «Чердака»), `js/` (код), `data/vocab-levels.json` (уровни слов), `media/u1/` (картинки и аудио юнита),
+  `js/vendor/ort/` и `models/whisper-base-en/` (программа, которая превращает запись речи в текст, около 90 МБ).
 - `content-private/` — содержание курса с ключами (`course.json`) и сценарии аудио. В репозиторий не попадает
   (строка в `.gitignore`, не удалять).
 - `firestore.rules` — правила базы данных (вставляются в консоль Firebase).
@@ -89,6 +90,22 @@
   указать `"skill"` (`vocab`, `grammar`, `reading`, `writing`) и при желании `"branch"` (`phrases`, `forms`, `tenses`, `patterns`, `detail`, `story`).
 - Тесты: `node --test tests/game.test.mjs`, `node tests/hero.e2e.mjs`, `node tests/view.e2e.mjs`.
 
+## Разделы Unit 1, обсуждения и кнопка Done
+
+- **Содержание** собирают скрипты `content-private/build/`: `u1_b2_1_vocabulary.py`, `u1_b2_2_vocabulary2.py`, `u1_b2_3_grammar.py`,
+  `u1_b2_4_skills.py`, `u1_b2_5_even_options.py`, `discussions.py` (в этом порядке, они меняют `course.json`). После них `check_choices.py`
+  проверяет, что варианты в множественном выборе примерно одной длины. Тексты аудио: `u1_b2_scripts.py`, озвучка: `make_audio.py`.
+- **После каждого упражнения** стоит блок `{"type": "discussion", "id", "for": "<id упражнения>", "title", "questions": [3–4 вопроса]}`.
+  Вопросы без упражнения: `"task": true` вместо `"for"`, у них есть свои даты Done in class и Homework set.
+- **Done** нажимает студент, дата хранится в его ответах: `submissions.answers[id] = {done: "2026-12-23"}`. Повторный щелчок отменяет отметку.
+  Преподаватель видит отметки под вопросами, в **Analytics** (по студентам и разделам) и в **Student work**.
+- **Старые упражнения** (`"old": true`) остаются в файле, чтобы не пропали ответы. Студент видит старое упражнение, только если уже отвечал в нём;
+  в баллы и статистику они не входят.
+- **Speaking:** блок `{"type": "speaking", "id", "label", "sec", "transcribe": "<id упражнения>"}` – таймер и запись. Звук остаётся в браузере студента,
+  Transcribe превращает его в текст на компьютере студента; сохраняется только текст и измерения (`answers._speech`).
+- В пропусках: `"choices": [...]` – выбор из списка, `"inline"` – связный текст, где `{{1}}` – место пропуска.
+- Тест: `node tests/materials.e2e.mjs`.
+
 ## Даты занятий
 
 Над каждым упражнением в Teacher's Edition есть поля **Done in class** и **Homework set** (для выбранной группы).
@@ -107,4 +124,6 @@ Firestore: 50 000 чтений и 20 000 записей в день, 1 ГБ. Ю�
 
 ## Лицензии
 
+Программа распознавания речи Whisper base.en (OpenAI, MIT), экспорт sherpa-onnx (Apache 2.0), onnxruntime-web (MIT).
+Аудио Unit 1 озвучено программой Kokoro (Apache 2.0).
 Шрифты Onest, Literata, JetBrains Mono — SIL Open Font License 1.1 (тексты лицензий в `docs/fonts/<шрифт>/LICENSE`).

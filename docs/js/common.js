@@ -1,5 +1,6 @@
 // Общие функции: отрисовка упражнений, автопроверка, подсчёт баллов.
 // Используются и студенческой, и преподавательской страницей.
+import { metricsLine } from "./transcribe.js?v=20261223d";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -67,6 +68,24 @@ export function exercisesOf(content) {
   return out;
 }
 
+// "old": true – an exercise replaced by a harder one. It keeps its place in the file so that the answers and
+// the experience a student already has are not lost, but it is not counted and new students do not see it.
+export const currentExercises = (content) => exercisesOf(content).filter((ex) => !ex.old);
+export const hasAnswers = (answers, exId) => Object.values(answers?.[exId] || {}).some((v) => String(v ?? "").trim());
+
+// ------------------------------------------------------------------ questions for discussion
+// {type:"discussion", id, for: exerciseId | task: true, title, questions: [...]}
+// The student's mark is kept with the answers: answers[id] = {done: "2026-12-23"}; "" means "not done".
+export function talksOf(content) {
+  const out = [];
+  for (const s of content?.sections || [])
+    for (const b of s.blocks || []) if (b.type === "discussion" && b.id) out.push({ ...b, sectionId: s.id, sectionTitle: s.title });
+  return out;
+}
+export const talkDone = (answers, id) => String(answers?.[id]?.done || "");
+export const shortDay = (iso) => (/^\d{4}-\d\d-\d\d$/.test(iso) ? new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "");
+export const localISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+
 export function itemMax(ex, item) {
   return isManual(ex) ? Number(item.max ?? ex.max ?? 5) : 1;
 }
@@ -81,11 +100,14 @@ export const firstKey = (key) => expandKey(Array.isArray(key) ? key[0] ?? "" : k
 export function isCorrect(given, key) {
   if (given == null || norm(given) === "") return false;
   const variants = (Array.isArray(key) ? key : [key]).flatMap(expandKey);
-  // "'d" can mean "had" or "would": try both
-  let gs = [norm(given)];
-  for (let i = 0; i < 3 && gs.some((x) => /'d\b/.test(x)); i++)
-    gs = gs.flatMap((x) => (/'d\b/.test(x) ? [x.replace(/'d\b/, " had"), x.replace(/'d\b/, " would")] : [x])).map((x) => x.replace(/\s+/g, " "));
-  const keysN = new Set(variants.map(norm));
+  // "'d" can mean "had" or "would": try both, in the answer and in the key
+  const expandD = (list) => {
+    for (let i = 0; i < 3 && list.some((x) => /'d\b/.test(x)); i++)
+      list = list.flatMap((x) => (/'d\b/.test(x) ? [x.replace(/'d\b/, " had"), x.replace(/'d\b/, " would")] : [x])).map((x) => x.replace(/\s+/g, " ").trim());
+    return list;
+  };
+  const gs = expandD([norm(given)]);
+  const keysN = new Set(expandD(variants.map(norm)));
   return gs.some((x) => keysN.has(x));
 }
 
@@ -94,13 +116,14 @@ export function gradeAuto(content, answers, keys) {
   const items = {};
   let score = 0, max = 0;
   for (const ex of exercisesOf(content)) {
-    if (!isAuto(ex)) continue;
+    if (!isAuto(ex) || (ex.old && !hasAnswers(answers, ex.id))) continue;
     items[ex.id] = {};
     for (const it of ex.items || []) {
       const given = answers?.[ex.id]?.[it.id] ?? "";
       const key = keys?.[ex.id]?.[it.id];
       const ok = isCorrect(given, key);
       items[ex.id][it.id] = { given, ok, correct: firstKey(key) };
+      if (ex.old) continue;
       max += 1;
       if (ok) score += 1;
     }
@@ -129,7 +152,7 @@ export function buildResult({ sub, content, keys, manual = {}, showCorrect = tru
     for (const ex of Object.values(auto.items)) for (const r of Object.values(ex)) delete r.correct;
   let mScore = 0, mMax = 0, pending = 0;
   for (const ex of exercisesOf(content)) {
-    if (!isManual(ex)) continue;
+    if (!isManual(ex) || ex.old) continue;
     for (const it of ex.items || []) {
       mMax += itemMax(ex, it);
       const g = manual?.[ex.id]?.[it.id];
@@ -158,9 +181,15 @@ export function buildResult({ sub, content, keys, manual = {}, showCorrect = tru
 //    grading: bool              — поля для выставления оценки (преподаватель)
 //  }
 // ---------------------------------------------------------------------
-export function renderBlocks(blocks, exOpts, numPrefix = "") {
+// extra: { talk(b) -> {before, foot}: what stands above and under the questions for discussion;
+//          showOld(b) -> bool: show an exercise that has been replaced (all of them stand together at the end) }
+export function renderBlocks(blocks, exOpts, numPrefix = "", extra = {}) {
   let n = 0;
-  return (blocks || []).map((b) => {
+  const old = (blocks || []).filter((b) => b.old && (!extra.showOld || extra.showOld(b)));
+  const oldHTML = !old.length ? "" : `<details class="old-ex"><summary>Earlier version of these exercises (${old.length})</summary>
+    <p class="muted tip">${extra.oldNote || "These exercises have been replaced by harder ones. Your answers are kept here."}</p>
+    ${old.map((b) => renderExercise(b, exOpts(b))).join("\n")}</details>`;
+  return (blocks || []).filter((b) => !b.old).map((b) => {
     if (b.type === "html") return `<div class="block-html">${b.html}</div>`;
     if (b.type === "teacher-note") return `<div class="tnote"><div class="tn-h"><span class="tn-ic">T</span>Teaching notes</div><div class="tn-b">${b.html}</div></div>`;
     if (b.type === "flashcards") { if (b.numbered) n += 1; return renderFlashcards(b, b.numbered ? (numPrefix ? `${numPrefix}.${n}` : String(n)) : ""); }
@@ -168,9 +197,22 @@ export function renderBlocks(blocks, exOpts, numPrefix = "") {
     if (b.type === "images") return renderImages(b.items || [], b.layout || "grid");
     if (b.type === "audio") return renderAudio(b);
     if (b.type === "exercise") { n += 1; return renderExercise(b, { num: numPrefix ? `${numPrefix}.${n}` : String(n), ...exOpts(b) }); }
+    if (b.type === "discussion") return renderTalk(b, extra.talk?.(b));
+    if (b.type === "speaking") return `<div class="block-spk">${speakingImpl(b, "blk-" + b.id)}</div>`;
     return "";
-  }).join("\n");
+  }).join("\n") + oldHTML;
 }
+
+function renderTalk(b, o = {}) {
+  return `${o.before || ""}<section class="talk" id="talk-${esc(b.id)}">
+  <div class="talk-h">${esc(b.title || "Talk about it")}</div>
+  <ol${Number(b.start) > 1 ? ` start="${Number(b.start)}"` : ""}>${(b.questions || []).map((q) => `<li>${q}</li>`).join("")}</ol>
+  ${o.foot ? `<div class="talk-f">${o.foot}</div>` : ""}
+</section>`;
+}
+// speaking timers with a voice recorder: drawn by speaking.js (registered there)
+let speakingImpl = () => "";
+export function registerSpeaking(fn) { speakingImpl = fn; }
 
 export function renderExercise(ex, o = {}) {
   const a = o.answers || {};
@@ -183,6 +225,7 @@ export function renderExercise(ex, o = {}) {
   const options = ex.kind === "match" && ex.showOptionList !== false
     ? `<div class="opt-list">${(ex.options || []).map((op) => `<b>${esc(op.id)}</b>&nbsp;${op.text}`).join(" &nbsp;&middot;&nbsp; ")}</div>` : "";
 
+  const inlineCtl = {};
   const items = (ex.items || []).map((it) => {
     const val = a[it.id] ?? "";
     const r = o.auto?.[it.id];
@@ -195,7 +238,12 @@ export function renderExercise(ex, o = {}) {
 
     if (ex.kind === "gap") {
       const size = it.size || ex.size || 14;
-      const input = `<input class="gap ${ex.box ? "box" : ""} ${mark}" ${attrs} value="${esc(val)}" size="${size}" ${ex.box ? `style="width:${size + 1}ch"` : ""} ${NOAUTO}>`;
+      // "choices": the word is chosen from a list instead of being typed
+      const input = it.choices
+        ? `<select class="gap ${mark}" ${attrs}><option value="">choose…</option>${it.choices.map((c) => `<option value="${esc(c)}" ${val === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>`
+        : `<input class="gap ${ex.box ? "box" : ""} ${mark}" ${attrs} value="${esc(val)}" size="${size}" ${ex.box ? `style="width:${size + 1}ch"` : ""} ${NOAUTO}>`;
+      // "inline": the gaps stand inside a whole text, at {{itemId}}
+      if (ex.inline) { inlineCtl[it.id] = `<span class="gn">${esc(it.id)}</span>${input}${corr}${keyHint}`; return ""; }
       body = it.text.includes("___") ? it.text.replace("___", input) : `<span class="li-t">${it.text}</span>${input}`;
       body += corr + keyHint;
     } else if (ex.kind === "match") {
@@ -227,13 +275,20 @@ export function renderExercise(ex, o = {}) {
       }
       const minW = it.minWords || ex.minWords;
       const wc = minW ? `<div class="wc"><span class="wc-n" data-wc="${esc(ex.id)}:${esc(it.id)}">${countWords(val)}</span> words <span class="muted">· at least ${minW}</span></div>` : "";
-      body = `${it.text}<textarea class="open-answer" rows="${it.rows || 5}" ${attrs} ${NOAUTO} placeholder="${o.readOnly ? "" : "Type your answer here…"}">${esc(val)}</textarea>${wc}${o.itemExtra ? o.itemExtra(it.id) : ""}${grade}`;
+      // "transcript": the text is written by the speech program (a speaking block with "transcribe"), not typed
+      const tr = ex.transcript && it === ex.items[0];
+      let line = "";
+      if (tr && o.speech) { try { line = metricsLine(JSON.parse(o.speech)); } catch {} }
+      const spoken = tr ? `<input type="hidden" data-ex="_speech" data-item="${esc(ex.id)}" value="${esc(o.speech || "")}" ${dis}><div class="sp-line" data-sp-line="${esc(ex.id)}">${esc(line)}</div>` : "";
+      const ph = o.readOnly ? "" : tr ? "Record your answer above and click Transcribe: the text will appear here." : "Type your answer here…";
+      body = `${it.text}<textarea class="open-answer ${tr ? "transcript" : ""}" rows="${it.rows || 5}" ${attrs} ${tr ? "readonly" : ""} ${NOAUTO} placeholder="${ph}">${esc(val)}</textarea>${spoken}${wc}${o.itemExtra ? o.itemExtra(it.id) : ""}${grade}`;
     }
     return `<li${play ? ' class="has-play"' : ""}>${play}${play ? `<div class="li-body">${body}</div>` : body}</li>`;
   }).join("\n");
 
   const count = (ex.items || []).length;
   let body = `<ol class="items ${ex.layout === "two" ? "two" : ""} ${ex.wide ? "wide" : ""} ${ex.quotes ? "quotes" : ""}">${items}</ol>`;
+  if (ex.inline) body = `<div class="inline-text">${ex.inline.replace(/\{\{([\w-]+)\}\}/g, (m, id) => inlineCtl[id] ?? m)}</div>`;
   if (ex.kind === "match" && ex.display === "letters") {
     // as in the printed workbook: type the letter next to each phrase, meanings listed on the right
     const left = (ex.items || []).map((it) => {

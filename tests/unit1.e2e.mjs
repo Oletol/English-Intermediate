@@ -3,6 +3,7 @@
 import { chromium } from "playwright";
 import { readFileSync, mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
+import { firstKey } from "../docs/js/common.js";
 const BASE = "http://127.0.0.1:5055", SHOTS = "/tmp/shots-u1";
 mkdirSync(SHOTS, { recursive: true });
 const mock = readFileSync(new URL("./mock-fb.js", import.meta.url), "utf8");
@@ -10,7 +11,7 @@ const course = readFileSync(new URL("../content-private/course.json", import.met
 const C = JSON.parse(course);
 const W = C.units.find((u) => u.id === "u1");
 const keyOf = (id) => W.sections.flatMap((s) => s.blocks).find((b) => b.id === id);
-const first = (a) => (Array.isArray(a) ? a[0] : a);
+const first = firstKey;
 
 const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" }).catch(() => chromium.launch());
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
@@ -66,12 +67,13 @@ await t.click("[data-act=toggle-open][data-unit=u1]");
 await s.waitForSelector('#unit-nav .sb-uh[data-unit="u1"][data-can-open="1"]', { timeout: 5000 });
 
 step("Студент отвечает во всех автопроверяемых упражнениях (всё верно, кроме первого пункта)");
-const exs = W.sections.flatMap((sec) => sec.blocks.filter((b) => b.type === "exercise" && b.kind !== "open").map((b) => ({ ...b, sec: sec.id })));
+const exs = W.sections.flatMap((sec) => sec.blocks.filter((b) => b.type === "exercise" && !b.old && b.kind !== "open").map((b) => ({ ...b, sec: sec.id })));
 for (const ex of exs) {
   await s.goto(`${BASE}/index.html#u1/${ex.sec}`); await s.waitForSelector(`#ex-${ex.id}`);
   for (const [k, it] of ex.items.entries()) {
     const right = first(it.answer);
     if (ex.kind === "mcq") await s.check(`${sel(ex.id, it.id)}[value=${k === 0 ? (right === "A" ? "B" : "A") : right}]`);
+    else if (it.choices) await s.selectOption(sel(ex.id, it.id), k === 0 ? it.choices.find((x) => x !== right) : right);
     else if (ex.kind === "match" && ex.display !== "letters") await s.selectOption(sel(ex.id, it.id), k === 0 ? ex.options.find((o) => o.id !== right).id : right);
     else await s.fill(sel(ex.id, it.id), k === 0 ? "zzz" : right);
   }
@@ -90,7 +92,8 @@ for (const ex of exs) {
   const n = ex.items.length;
   assert.equal((await s.textContent(`#ex-${ex.id} .ex-score`)).trim(), `${n - 1} / ${n}`, ex.id);
 }
-const SECS = ["warmup", "reading", "vocabulary", "grammar1", "grammar2"];
+const SECS = W.sections.map((x) => x.id);
+assert.deepEqual(SECS, ["warmup", "reading", "vocabulary", "vocabulary2", "grammar1", "grammar2", "listening", "speaking", "writing", "supplementary"]);
 for (const sec of SECS) {
   await s.goto(`${BASE}/index.html#u1/${sec}`); await s.waitForSelector(".ex-score");
   await s.screenshot({ path: `${SHOTS}/student-${sec}.png`, fullPage: true });
@@ -100,26 +103,26 @@ for (const sec of SECS) {
 }
 
 step("Проверка письма: LanguageTool, CEFR, лексика и грамматика юнита");
-await s.goto(`${BASE}/index.html#u1/grammar1`); await s.waitForSelector(sel("gp12", "1"));
-await s.fill(sel("gp12", "1"), "Hi Kate! I have been staying with a nomadic tribe for ten days. I'm helping an elder with his house this week. People here are generous and easy-going, and I have learnt a few words of their language. What a place!");
-await s.fill(sel("gp11", "1"), "I have been learning English for six years.");
+await s.goto(`${BASE}/index.html#u1/grammar1`); await s.waitForSelector(sel("gp10b", "1"));
+await s.fill(sel("gp10b", "1"), "Hi Kate! I have been staying with a nomadic tribe for ten days. I'm helping an elder with his house this week. People here are generous and easy-going, and I have learnt a few words of their language. What a place!");
+await s.fill(sel("gp9b", "1"), "I have been learning English for six years.");
 await s.locator("#save-state", { hasText: /saved/i }).waitFor({ timeout: 5000 });
 await s.waitForTimeout(1500);
-for (const ex of ["gp12", "gp11"]) {
+for (const ex of ["gp10b", "gp9b"]) {
   await t.goto(`${BASE}/teacher.html#u1/grammar1`);
   await t.waitForSelector(`[data-act="check-writing"][data-ex="${ex}"]`);
   await t.click(`[data-act="check-writing"][data-ex="${ex}"]`);
   await t.waitForSelector(`[data-act="hide-writing"][data-ex="${ex}"]`, { timeout: 10000 });
 }
-await s.goto(`${BASE}/index.html#u1/grammar1`); await s.waitForSelector("#ex-gp12 .wfb", { timeout: 8000 });
-const fbText = await s.textContent("#ex-gp12 .wfb");
+await s.goto(`${BASE}/index.html#u1/grammar1`); await s.waitForSelector("#ex-gp10b .wfb", { timeout: 8000 });
+const fbText = await s.textContent("#ex-gp10b .wfb");
 assert.match(fbText, /Unit grammar used \(4 of 8\)/, fbText);
 assert.match(fbText, /present perfect continuous \(have been staying\)/);
 assert.match(fbText, /present continuous \('m helping\)/);
 assert.match(fbText, /exclamation with What \/ How \(What a place!\)/);
 assert.match(fbText, /Unit phrases used \(\d+ of \d+\):[^\n]*generous/);
-assert.match(await s.textContent("#ex-gp11 .wfb"), /present perfect continuous \(have been learning\)/);
-await s.locator("#ex-gp12").screenshot({ path: `${SHOTS}/writing-feedback.png` });
+assert.match(await s.textContent("#ex-gp9b .wfb"), /present perfect continuous \(have been learning\)/);
+await s.locator("#ex-gp10b").screenshot({ path: `${SHOTS}/writing-feedback.png` });
 
 step("Мобильная ширина");
 await s.setViewportSize({ width: 390, height: 844 });

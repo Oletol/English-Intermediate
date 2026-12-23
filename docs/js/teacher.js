@@ -4,17 +4,20 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, orderBy,
   writeBatch, arrayUnion, arrayRemove, serverTimestamp,
-} from "./fb.js?v=20261223c";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261223c";
+} from "./fb.js?v=20261223d";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261223d";
 import {
   esc, renderBlocks, renderExercise, exercisesOf, isAuto, gradeAuto, buildResult, keyText, norm,
   fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, KIND_LABEL, isTeacherChecked, gradeExercise, wireFlashcards, isManual,
   ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor, readInput, countWords,
-} from "./common.js?v=20261223c";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261223c";
-import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, unitGrammar, grammarUsed, GRAMMAR, feedbackHTML, sleep } from "./writing.js?v=20261223c";
-import { gameIndex } from "./game.js?v=20261223c";
-import { viewHeroes, heroHandlers, heroTalentClick, refreshHeroes, ensureGameIndex } from "./hero-teacher.js?v=20261223c";
+  currentExercises, hasAnswers, talksOf, talkDone, shortDay,
+} from "./common.js?v=20261223d";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261223d";
+import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, unitGrammar, grammarUsed, GRAMMAR, feedbackHTML, sleep } from "./writing.js?v=20261223d";
+import "./speaking.js?v=20261223d";
+import { metricsLine } from "./transcribe.js?v=20261223d";
+import { gameIndex } from "./game.js?v=20261223d";
+import { viewHeroes, heroHandlers, heroTalentClick, refreshHeroes, ensureGameIndex } from "./hero-teacher.js?v=20261223d";
 
 const $ = (s) => document.querySelector(s);
 const ls = {
@@ -260,16 +263,27 @@ function viewUnit(r) {
   return bar + viewBar(u) + (g && blocks.some((x) => x.type === "exercise") ? pageDates(u, sec) : "") + pageHead(`${esc(unitLbl(u))} &middot; ${secNo(u, i + 1)}`, esc(sec.title), esc(meta.subtitle || sec.subtitle || ""))
     + renderBlocks(blocks, (ex) => ({
       key: d.keys[ex.id] || {}, readOnly: false,
-      answers: shownAnswers(u.id, ex.id), auto: marksFor(ex, shownAnswers(u.id, ex.id), d.keys[ex.id]), noScore: true,
+      answers: shownAnswers(u.id, ex.id), speech: shownAnswers(u.id, "_speech")[ex.id], auto: marksFor(ex, shownAnswers(u.id, ex.id), d.keys[ex.id]), noScore: true,
       tag: ex.check === "teacher" ? (isManual(ex) ? "Writing check by the teacher" : "Checked by the teacher") : "",
       before: !g ? "" : ex.check !== "teacher" ? `<div class="ex-bar">${exDates(u, ex, g)}</div>` : isManual(ex) ? writingBar(u, ex, g) : exerciseBar(u, ex, g),
-    }), secNo(u, i + 1))
+    }), secNo(u, i + 1), {
+      oldNote: "These exercises have been replaced by harder ones. A student sees one of them only if they have already answered it. They are not counted in the statistics.",
+      talk: (b) => ({ before: g && b.task ? `<div class="ex-bar">${exDates(u, b, g)}</div>` : "", foot: g ? `<span data-talk="${esc(b.id)}">${talkWho(b.id)}</span>` : "" }),
+    })
     + `<nav class="pager">
       ${prev ? `<a class="pg" href="#${u.id}/${prev.id}"><span class="d">Previous</span><span class="t">${secNo(u, i)} ${esc(prev.title)}</span></a>` : ""}
       ${next ? `<a class="pg next" href="#${u.id}/${next.id}"><span class="d">Next</span><span class="t">${secNo(u, i + 2)} ${esc(next.title)}</span></a>` : ""}
     </nav>`;
 }
 
+
+// who has marked the questions for discussion as done
+function talkWho(id) {
+  return T.students.map((s) => {
+    const d = talkDone(T.subs.find((x) => x.uid === s.uid)?.answers, id);
+    return `<span class="pill ${d ? "on" : "off"}">${esc(s.name)}: ${d ? `done ${shortDay(d)}` : "not done"}</span>`;
+  }).join(" ") || `<span class="muted">There are no students in this group yet.</span>`;
+}
 
 // ------------------------------------------------------------------ the student's answers inside the unit
 // Individual lessons: the fields show the answers of the chosen student (drafts included) and update live.
@@ -334,6 +348,16 @@ function patchUnit() {
     const v = dates[el.dataset.dex]?.[el.dataset.date] || "";
     if (el !== document.activeElement && el.value !== v) el.value = v;
   });
+  document.querySelectorAll("#view [data-talk]").forEach((el) => { const h = talkWho(el.dataset.talk); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; } });
+  document.querySelectorAll('#view input[data-ex="_speech"]').forEach((el) => {
+    const v = String(shownAnswers(T.unitId, "_speech")[el.dataset.item] ?? "");
+    if (el.value === v) return;
+    el.value = v;
+    let line = "";
+    try { line = v ? metricsLine(JSON.parse(v)) : ""; } catch {}
+    const out = document.querySelector(`#view [data-sp-line="${CSS.escape(el.dataset.item)}"]`);
+    if (out) out.textContent = line;
+  });
   const cache = {};
   const of = (exId) => (cache[exId] ??= (() => { const a = shownAnswers(T.unitId, exId); return { a, m: marksFor(byId[exId], a, d.keys[exId]) || {} }; })());
   document.querySelectorAll("#view [data-ex][data-item]").forEach((el) => {
@@ -395,7 +419,7 @@ async function datePage(unitId, secId, kind) {
   if (!goodDate(day)) { toast("Choose a date first."); return; }
   const g = group(), upd = {};
   const sec = T.unitData[unitId].content.sections.find((s) => s.id === secId);
-  for (const b of sec.blocks) if (b.type === "exercise" && !g.dates?.[unitId]?.[b.id]?.[kind]) upd[`dates.${unitId}.${b.id}.${kind}`] = day;
+  for (const b of sec.blocks) if (((b.type === "exercise" && !b.old) || (b.type === "discussion" && b.task)) && !g.dates?.[unitId]?.[b.id]?.[kind]) upd[`dates.${unitId}.${b.id}.${kind}`] = day;
   const n = Object.keys(upd).length;
   if (n) await setDates(upd);
   if (!T.lastError) toast(n ? `${DATE_KINDS[kind]}, ${fmtDay(day)}: ${n} ${n === 1 ? "exercise" : "exercises"}.` : "All the exercises on this page already have this date filled in.");
@@ -414,11 +438,12 @@ function viewDates() {
     (data.content?.sections || []).forEach((sec, i) => {
       let n = 0;
       for (const b of sec.blocks) {
-        if (b.type !== "exercise" && !(b.type === "flashcards" && b.numbered)) continue;
-        n += 1;
+        const task = b.type === "discussion" && b.task;
+        if (b.type !== "exercise" && !task && !(b.type === "flashcards" && b.numbered)) continue;
+        if (!task && !b.old) n += 1;
         for (const k of Object.keys(DATE_KINDS)) {
           const day = map[b.id]?.[k];
-          if (b.type === "exercise" && day) ((days[day] ??= {})[k] ??= []).push(`<li><a href="#${esc(u.id)}/${esc(sec.id)}">${secNo(u, i + 1)}.${n}</a> ${esc(b.title || "")} <span class="muted">· ${esc(unitLbl(u))}, ${esc(sec.title)}</span></li>`);
+          if ((b.type === "exercise" || task) && day) ((days[day] ??= {})[k] ??= []).push(`<li><a href="#${esc(u.id)}/${esc(sec.id)}">${secNo(u, i + 1)}${task || b.old ? "" : "." + n}</a> ${esc(b.title || "")}${task ? " (discussion)" : b.old ? " (earlier version)" : ""} <span class="muted">· ${esc(unitLbl(u))}, ${esc(sec.title)}</span></li>`);
         }
       }
     });
@@ -707,7 +732,7 @@ function viewWorks() {
   if (!data) return head + `<p class="muted">Loading…</p>`;
   if (!data.content) return head + `<div class="box">This unit has no content yet.</div>`;
   const subBy = Object.fromEntries(T.subs.map((s) => [s.uid, s]));
-  const exs = exercisesOf(data.content);
+  const exs = currentExercises(data.content), talks = talksOf(data.content);
   const totalItems = exs.reduce((n, ex) => n + (ex.items || []).length, 0);
   const openTotal = exs.filter((ex) => !isAuto(ex)).reduce((n, ex) => n + ex.items.length, 0);
   const rows = T.students.map((st) => {
@@ -721,6 +746,7 @@ function viewWorks() {
       <td>${status}</td>
       <td>${s ? fmtTime(s.status === "submitted" ? s.submittedAt : s.updatedAt) : ""}</td>
       <td class="num">${filled} / ${totalItems}</td>
+      <td class="num">${talks.length ? `${talks.filter((b) => talkDone(s?.answers, b.id)).length} / ${talks.length}` : "—"}</td>
       <td class="num">${auto ? `${auto.score} / ${auto.max}` : ""}</td>
       <td class="num">${openTotal ? `${openDone} / ${openTotal}` : "—"}</td>
       <td class="num">${r ? `<b>${r.score} / ${r.max}</b>` : ""}</td>
@@ -729,8 +755,8 @@ function viewWorks() {
   }).join("");
   return head + `
     <p class="muted">The table updates live while students work. “Auto” is a preliminary score against the keys (students do not see it until you release the results). “Open” shows how many open answers you have already marked.</p>
-    <table class="t"><tr><th>Student</th><th>Status</th><th>Last change</th><th>Answered</th><th>Auto</th><th>Open</th><th>Total</th><th></th></tr>
-    ${rows || `<tr><td colspan="8" class="muted">There are no students in this group yet.</td></tr>`}</table>
+    <table class="t"><tr><th>Student</th><th>Status</th><th>Last change</th><th>Answered</th><th>Discussions</th><th>Auto</th><th>Open</th><th>Total</th><th></th></tr>
+    ${rows || `<tr><td colspan="9" class="muted">There are no students in this group yet.</td></tr>`}</table>
     <div id="detail">${T.selected ? studentDetail(T.selected, data) : ""}</div>`;
 }
 
@@ -742,15 +768,15 @@ function studentDetail(uid, data) {
   const auto = gradeAuto(data.content, sub.answers, data.keys);
   const u = unit(), n = unitNum(u);
   const body = data.content.sections.map((sec, i) => {
-    const exs = (sec.blocks || []).filter((b) => b.type === "exercise");
+    const exs = (sec.blocks || []).filter((b) => b.type === "exercise" && (!b.old || hasAnswers(sub.answers, b.id)));
     if (!exs.length) return "";
     return `<h3>${secNo(u, i + 1)} ${esc(sec.title)}</h3>` + exs.map((ex, j) => renderExercise(ex, {
-      num: `${secNo(u, i + 1)}.${j + 1}`,
-      answers: sub.answers?.[ex.id] || {},
+      num: ex.old ? "old" : `${secNo(u, i + 1)}.${j + 1}`,
+      answers: sub.answers?.[ex.id] || {}, speech: sub.answers?._speech?.[ex.id],
       readOnly: true,
       auto: isAuto(ex) ? auto.items[ex.id] : undefined,
       manual: r?.manual?.[ex.id],
-      grading: isManual(ex),
+      grading: isManual(ex) && !ex.old,
       itemExtra: T.exr?.[uid]?.feedback?.[ex.id] ? (itemId) => feedbackHTML(T.exr[uid].feedback[ex.id][itemId], { checkedAt: fmtTime(T.exr[uid].feedbackAt?.[ex.id]) }) : null,
     })).join("");
   }).join("");
@@ -797,10 +823,11 @@ function viewStats() {
   if (!g || !u) return head + `<div class="box">Choose a group and a unit at the top of the page.</div>`;
   const data = T.unitData[u.id];
   if (!data?.content) return head + `<p class="muted">No data.</p>`;
+  const talkTable = talkStats(data.content);
   const subs = T.subs.filter((s) => s.status === "submitted" || T.includeDrafts);
-  const exs = exercisesOf(data.content);
+  const exs = currentExercises(data.content);
   const nameOf = Object.fromEntries(T.students.map((s) => [s.uid, s.name]));
-  if (!subs.length) return head + `<div class="box">No ${T.includeDrafts ? "work" : "submitted work"} yet.</div>`;
+  if (!subs.length) return head + `<div class="box">No ${T.includeDrafts ? "work" : "submitted work"} yet.</div>` + talkTable;
 
   // per question
   const items = [];
@@ -835,7 +862,7 @@ function viewStats() {
   const wrongHTML = (w) => w.slice(0, 3).map(([ans, c]) => `“${esc(ans)}” ×${c}`).join(", ");
   const itemRow = (x) => `<tr>
       <td>${esc(x.ex.title)}<br><small class="muted">${esc(KIND_LABEL[x.ex.kind])}</small></td>
-      <td>${esc(x.it.id)}. ${x.it.text.replace("___", "_____").replace(/<[^>]*>/g, "").slice(0, 90)}</td>
+      <td>${esc(x.it.id)}. ${(x.it.text || "").replace("___", "_____").replace(/<[^>]*>/g, "").slice(0, 90)}</td>
       <td><span class="keyhint" style="margin:0">${esc(keyText(x.key))}</span></td>
       <td class="num">${x.pct}%<div class="bar"><i style="width:${x.pct}%;background:${heat(x.pct)}"></i></div></td>
       <td class="wrong-list">${wrongHTML(x.wrong)}</td></tr>`;
@@ -859,8 +886,28 @@ function viewStats() {
       <td><button class="btn small" data-act="select-student" data-uid="${esc(p.s.uid)}">Answers</button></td></tr>`).join("")}
     </table></div>
 
+    ${talkTable}
+
     <details><summary>All questions in order (${items.length})</summary>
     <table class="t"><tr><th>Exercise</th><th>Question</th><th>Key</th><th>Correct</th><th>Wrong answers</th></tr>${items.map(itemRow).join("")}</table></details>`;
+}
+// Questions for discussion: how many each student has marked as done, section by section.
+// Drafts count here too: the Done buttons are clicked during the course, not when the unit is submitted.
+function talkStats(content) {
+  const talks = talksOf(content);
+  if (!talks.length || !T.students.length) return "";
+  const secs = content.sections.map((s) => ({ s, list: talks.filter((b) => b.sectionId === s.id) })).filter((x) => x.list.length);
+  const rows = T.students.map((st) => {
+    const a = T.subs.find((x) => x.uid === st.uid)?.answers;
+    const days = talks.map((b) => talkDone(a, b.id)).filter(Boolean).sort();
+    const cell = (list) => { const n = list.filter((b) => talkDone(a, b.id)).length; return { n, of: list.length, p: Math.round((100 * n) / list.length) }; };
+    const all = cell(talks);
+    return `<tr><td>${esc(st.name)}</td><td class="num"><b>${all.n} / ${all.of}</b> (${all.p}%)</td>
+      ${secs.map((x) => { const c = cell(x.list); return `<td class="heat" style="background:${c.n ? heat(c.p, true) : "transparent"}">${c.n} / ${c.of}</td>`; }).join("")}
+      <td>${days.length ? shortDay(days[days.length - 1]) : "—"}</td></tr>`;
+  }).join("");
+  return `<h3>Questions for discussion: marked as done</h3>
+    <div style="overflow-x:auto"><table class="t" id="talk-stats"><tr><th>Student</th><th>Total</th>${secs.map((x) => `<th title="${esc(x.s.subtitle || "")}">${secNo(unit(), content.sections.indexOf(x.s) + 1)} ${esc(x.s.title)}</th>`).join("")}<th>Last one</th></tr>${rows}</table></div>`;
 }
 function heat(p, light) {
   if (p === null || p === undefined) return "transparent";

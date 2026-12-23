@@ -1,10 +1,10 @@
 // The hero of the student: live data, the page #hero/…, the card in the sidebar and the messages about new experience.
 // If the game rules are not published in Firebase yet, the hero stays hidden and the course works as before.
-import { db, doc, setDoc, updateDoc, onSnapshot, serverTimestamp } from "./fb.js?v=20261223c";
-import { esc, subId, friendlyError } from "./common.js?v=20261223c";
-import { computeHero, gameIndex, dayNo, talentState, priceOf, canBuy } from "./game.js?v=20261223c";
-import { TALENTS, HEROES, ITEM } from "./game-config.js?v=20261223c";
-import { heroPageHTML, heroMini, pickerHTML, HERO_TABS } from "./hero-view.js?v=20261223c";
+import { db, doc, setDoc, updateDoc, onSnapshot, serverTimestamp } from "./fb.js?v=20261223d";
+import { esc, subId, friendlyError } from "./common.js?v=20261223d";
+import { computeHero, gameIndex, dayNo, talentState, priceOf, canBuy } from "./game.js?v=20261223d";
+import { TALENTS, HEROES, ITEM } from "./game-config.js?v=20261223d";
+import { heroPageHTML, heroMini, pickerHTML, HERO_TABS } from "./hero-view.js?v=20261223d";
 
 const H = { uid: null, view: false, on: false, hero: undefined, awards: null, activity: undefined, exr: {}, subs: {}, results: {}, tests: {}, unsub: {}, src: null, change: () => {}, waiting: new Set() };
 const ui = { slot: "", focus: "", shop: "head", picked: "" };
