@@ -4,17 +4,17 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, orderBy,
   writeBatch, arrayUnion, arrayRemove, serverTimestamp,
-} from "./fb.js?v=20261223b";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261223b";
+} from "./fb.js?v=20261223c";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261223c";
 import {
   esc, renderBlocks, renderExercise, exercisesOf, isAuto, gradeAuto, buildResult, keyText, norm,
   fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, KIND_LABEL, isTeacherChecked, gradeExercise, wireFlashcards, isManual,
   ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor, readInput, countWords,
-} from "./common.js?v=20261223b";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261223b";
-import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, unitGrammar, grammarUsed, GRAMMAR, feedbackHTML, sleep } from "./writing.js?v=20261223b";
-import { gameIndex } from "./game.js?v=20261223b";
-import { viewHeroes, heroHandlers, heroTalentClick, refreshHeroes, ensureGameIndex } from "./hero-teacher.js?v=20261223b";
+} from "./common.js?v=20261223c";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261223c";
+import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, unitGrammar, grammarUsed, GRAMMAR, feedbackHTML, sleep } from "./writing.js?v=20261223c";
+import { gameIndex } from "./game.js?v=20261223c";
+import { viewHeroes, heroHandlers, heroTalentClick, refreshHeroes, ensureGameIndex } from "./hero-teacher.js?v=20261223c";
 
 const $ = (s) => document.querySelector(s);
 const ls = {

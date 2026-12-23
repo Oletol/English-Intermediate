@@ -1,24 +1,27 @@
 // The rules of the game. No Firebase and no page here: the functions take the data and return the hero.
 // Experience is always calculated from checked work, so hiding a result or a new check corrects it.
-import { INDEX_V, SCHOOLS, TALENTS, RANKS, POINTS_PER_LEVEL, XP, levelCost, WEEKLY, STREAKS, RELICS, CHAPTER_RELICS,
-  ITEMS, ITEM, MOUNTS, PRICE, PORTRAIT_LEVELS } from "./game-config.js?v=20261223b";
+import { INDEX_V, SCHOOLS, TALENTS, RANKS, PASS, POINTS_PER_LEVEL, XP, levelCost, WEEKLY, STREAKS, RELICS, CHAPTER_RELICS,
+  ITEMS, ITEM, MOUNTS, PRICE, PORTRAIT_LEVELS } from "./game-config.js?v=20261223c";
 
 // ------------------------------------------------------------------ which talent an exercise develops
-// An exercise in course.json may say it itself: "skill": "vocab" | "grammar" | "reading" | "writing"
+// An exercise in course.json may say it itself: "skill": "vocab" | "grammar" | "reading" | "listening" | "writing"
 // and "branch": "phrases" | "forms" | "tenses" | "patterns" | "detail" | "story".
 // Without these fields the skill is worked out from the section and the title.
 const BRANCHES = { vocab: ["phrases", "forms"], grammar: ["tenses", "patterns"], reading: ["detail", "story"], writing: [] };
 export function classify(unit, section, ex) {
   const title = String(ex.title || "");
   const pick = (s, b = "") => ({ s, b: BRANCHES[s].includes(b) ? b : "" });
+  if (ex.transcript) return { s: "speech", b: "" };                   // spoken answers turned into text
+  if (ex.skill === "listening") return pick("reading", "story");      // recordings belong to stories
   if (BRANCHES[ex.skill]) return pick(ex.skill, ex.branch);
   if (ex.kind === "open" && Number(ex.minWords) > 0) return pick("writing");
   if (unit.track === "watch")
     return /^(what happened|who said|whose side|real or not|clues and|details and)/i.test(title) ? pick("reading", "story") : pick("vocab", "phrases");
   const sec = `${section.id} ${section.title || ""} ${section.subtitle || ""}`;
   if (/grammar/i.test(sec)) return pick("grammar", /tense/i.test(sec) ? "tenses" : "patterns");
+  if (/listening/i.test(sec)) return pick("reading", "story");
   const forms = /synonym|opposite|part.? of speech|word formation|find the word/i.test(title);
-  if (/reading/i.test(sec) && !forms) return pick("reading", "detail");
+  if (/reading|supplementary/i.test(sec) && !forms) return pick("reading", "detail");
   if (forms) return pick("vocab", "forms");
   return pick("vocab", /phras|particle|preposition/i.test(title) ? "phrases" : "");
 }
@@ -29,9 +32,11 @@ export function gameIndex(unit, content) {
   const ex = {};
   for (const s of content?.sections || [])
     for (const b of s.blocks || []) {
+      // questions after an exercise ("for") and speaking tasks: the student marks them as done
+      if (b.type === "discussion" && b.id) { ex[b.id] = { sec: s.id, s: "speech", b: "", n: 0, talk: b.for || true }; continue; }
       if (b.type !== "exercise") continue;
       const c = classify(unit, s, b);
-      ex[b.id] = { sec: s.id, s: c.s, b: c.b, n: (b.items || []).length, open: b.kind === "open", w: Number(b.minWords) || 0 };
+      ex[b.id] = { sec: s.id, s: c.s, b: c.b, n: (b.items || []).length, open: b.kind === "open", w: Number(b.minWords) || 0, ...(b.old ? { old: 1 } : {}) };
     }
   return { v: INDEX_V, ex };
 }
@@ -48,6 +53,8 @@ function weeksInARow(weeks, now) {
 }
 
 const words = (t) => (String(t || "").match(/[A-Za-zÀ-ÿ]+(?:['’-][A-Za-zÀ-ÿ]+)*/g) || []).length;
+// answers of one exercise; keys like "_speech" are service data, not answers
+const given = (o) => Object.entries(o || {}).filter(([k, v]) => k[0] !== "_" && filled(v)).map(([, v]) => v);
 const filled = (v) => String(v ?? "").trim() !== "";
 export const chapterRelic = (id) => {
   if (id in CHAPTER_RELICS) return CHAPTER_RELICS[id];
@@ -63,15 +70,16 @@ export function levelOf(xp) {
 
 /**
  * units:    [{id, title, track, sections, game}]
- * group:    { releasedEx, feedbackEx, releasedUnits, tests }
+ * group:    { releasedEx, feedbackEx, releasedUnits, tests, dates }
  * exr, subs, results: { unitId: document }      tests: { testKey: result }
  * hero:     heroes/{uid} | null    awards: heroAwards/{uid}    activity: activity/{uid}
  */
 export function computeHero({ units = [], group = {}, exr = {}, subs = {}, results = {}, tests = {}, hero = null, awards = null, activity = null, today = dayNo() }) {
-  const xp = {}, ok = {}, answered = {};
+  const xp = {}, ok = {}, answered = {}, passed = {};
+  const pass = (e) => { add(passed, e.s, 1); if (e.b) add(passed, `${e.s}.${e.b}`, 1); };
   const add = (o, k, n) => { if (n) o[k] = (o[k] || 0) + n; };
   const earn = (s, b, n) => { add(xp, s, n); if (b) add(xp, `${s}.${b}`, n); };
-  let texts = 0, wordCount = 0, revisions = 0, pending = 0, pendingTasks = 0;
+  let texts = 0, wordCount = 0, revisions = 0, pending = 0, pendingTasks = 0, talks = 0, talksWaiting = 0;
   const chapters = [];
 
   for (const u of units) {
@@ -81,9 +89,18 @@ export function computeHero({ units = [], group = {}, exr = {}, subs = {}, resul
     const relEx = group.releasedEx?.[u.id] || [], fbEx = group.feedbackEx?.[u.id] || [];
     const sec = {};
     for (const [id, e] of Object.entries(index)) {
+      if (e.talk) {
+        // the mark is the student's own, so it counts when the teacher has checked the exercise or set the date
+        if (!filled(answers[id]?.done)) continue;
+        const own = e.talk === true;
+        if (unitDone || group.dates?.[u.id]?.[id]?.done || (!own && (relEx.includes(e.talk) || fbEx.includes(e.talk)))) { talks += 1; earn("speech", "", own ? XP.talk : XP.discussion); }
+        else { talksWaiting += 1; pending += own ? XP.talk : XP.discussion; }
+        continue;
+      }
       const c = (sec[e.sec] ??= { total: 0, checked: 0, items: 0, given: 0 });
-      c.total += 1; c.items += e.n;
-      const given = Object.values(answers[id] || {}).filter(filled).length;
+      // an exercise replaced by a harder one keeps its experience but is not a part of the chapter any more
+      if (!e.old) { c.total += 1; c.items += e.n; }
+      const mine = given(answers[id]);
       let gain = null;
       if (!e.open) {
         const items = (relEx.includes(id) && doc.items?.[id]) || unitDone?.auto?.[id];
@@ -93,7 +110,8 @@ export function computeHero({ units = [], group = {}, exr = {}, subs = {}, resul
           gain = nAns * XP.answer + nOk * XP.correct;
           add(ok, e.s, nOk); if (e.b) add(ok, `${e.s}.${e.b}`, nOk);
           add(answered, e.s, nAns);
-          c.given += nAns;
+          if (e.n && nOk >= e.n * PASS) pass(e);
+          if (!e.old) c.given += nAns;
         }
       } else {
         const fb = fbEx.includes(id) ? doc.feedback?.[id] : null;
@@ -105,27 +123,28 @@ export function computeHero({ units = [], group = {}, exr = {}, subs = {}, resul
             gain = Math.round(XP.text * Math.min(1, n / e.w));
             const rev = Math.min(2, Number(doc.rev?.[id]) || 0);
             gain += rev * XP.revision;
-            if (n) { texts += 1; wordCount += n; if (rev) revisions += 1; }
-          } else gain = list.length * XP.openItem;
-          c.given += list.length;
+            if (n && e.s === "speech") talks += 1;
+            else if (n) { texts += 1; wordCount += n; if (rev) revisions += 1; }
+          } else { gain = list.length * XP.openItem; if (list.length && list.length * 2 >= e.n) pass(e); }
+          if (!e.old) c.given += list.length;
         } else if (marks) {
           const list = Object.values(marks).filter((m) => Number(m?.score) > 0);
           gain = e.w ? (list.length ? XP.text : 0) : list.length * XP.openItem;
-          if (e.w && list.length) texts += 1;
-          c.given += list.length;
+          if (e.w && list.length) { if (e.s === "speech") talks += 1; else texts += 1; } else if (list.length && list.length * 2 >= e.n) pass(e);
+          if (!e.old) c.given += list.length;
         }
       }
-      if (gain !== null) { c.checked += 1; earn(e.s, e.b, gain); }
-      else if (given) {
+      if (gain !== null) { if (!e.old) c.checked += 1; earn(e.s, e.b, gain); }
+      else if (mine.length) {
         pendingTasks += 1;
-        pending += e.open ? (e.w ? Math.round(XP.text * Math.min(1, Object.values(answers[id]).reduce((a, t) => a + words(t), 0) / e.w)) : given * XP.openItem)
-          : given * (XP.answer + XP.correct);
+        pending += e.open ? (e.w ? Math.round(XP.text * Math.min(1, mine.reduce((a, t) => a + words(t), 0) / e.w)) : mine.length * XP.openItem)
+          : mine.length * (XP.answer + XP.correct);
       }
     }
     for (const s of u.sections || []) {
-      if (s.status === "soon" || u.status === "soon" || !sec[s.id]) continue;
+      if (s.status === "soon" || u.status === "soon" || !sec[s.id]?.total) continue;
       const c = sec[s.id], key = `${u.id}/${s.id}`;
-      const done = c.checked === c.total && c.given * 2 >= c.items;
+      const done = c.total > 0 && c.checked === c.total && c.given * 2 >= c.items;
       if (done) add(xp, "chapter", XP.chapter);
       chapters.push({ key, unit: u.id, watch: u.track === "watch", title: s.title, subtitle: s.subtitle || "", ...c, done, relic: chapterRelic(key) });
     }
@@ -161,9 +180,9 @@ export function computeHero({ units = [], group = {}, exr = {}, subs = {}, resul
   for (const [n, bonus] of STREAKS) if (streak.best >= n) add(xp, "flame", bonus);
 
   const doneChapters = chapters.filter((c) => c.done);
-  const metrics = { texts, words: wordCount, revisions, days: days.length, bestWeeks: streak.best, chapters: doneChapters.length,
+  const metrics = { texts, words: wordCount, revisions, talks, days: days.length, bestWeeks: streak.best, chapters: doneChapters.length,
     speech: speech.all, "speech:fluency": speech.fluency, "speech:accuracy": speech.accuracy };
-  for (const t of TALENTS) if (t.metric.startsWith("ok:")) metrics[t.metric] = ok[t.metric.slice(3)] || 0;
+  for (const t of TALENTS) if (t.metric.startsWith("ex:")) metrics[t.metric] = passed[t.metric.slice(3)] || 0;
 
   // talents: bonuses depend on the activity only, never on the level
   const ranks = {}, gains = {};
@@ -184,13 +203,13 @@ export function computeHero({ units = [], group = {}, exr = {}, subs = {}, resul
   const episodes = doneChapters.filter((c) => c.watch).length;
   const owns = (key) => {
     const m = MOUNTS.find((x) => x.key === key), o = m || ITEM[key];
-    return !!o && (o.level <= lv.level || bought.includes(key) || (!!m && episodes >= m.episodes));
+    return !!o && (o.level <= 1 || bought.includes(key) || (!!m && episodes >= m.episodes));
   };
   const gear = {};
   for (const o of ITEMS) if (hero?.gear?.[o.slot] === o.j && owns(o.key)) gear[o.slot] = o.j;
   gear.scene ??= 0;
   const skills = SCHOOLS.map((s) => {
-    const n = { writing: texts, speech: speech.all, flame: days.length }[s.id] ?? (ok[s.id] || 0);
+    const n = { writing: texts, speech: speech.all + talks, flame: days.length }[s.id] ?? (ok[s.id] || 0);
     const plus = Object.entries(gear).reduce((a, [slot, j]) => { const b = ITEM[`${slot}:${j}`]?.bonus; return a + (b?.skill === s.id ? b.n : 0); }, 0);
     return { id: s.id, name: s.name, skill: s.skill, icon: s.icon, base: n, plus, xp: s.id === "flame" ? (xp.flame || 0) + (xp.chapter || 0) : xp[s.id] || 0,
       accuracy: answered[s.id] ? Math.round((100 * (ok[s.id] || 0)) / answered[s.id]) : null };
@@ -199,14 +218,17 @@ export function computeHero({ units = [], group = {}, exr = {}, subs = {}, resul
   return { hero: hero?.hero || "", xp: total, sources: xp, bonusXp, bonusGold, ...lv, gold, bought, owns, gear, skills, portrait,
     mount: MOUNTS.find((m) => m.key === hero?.mount && owns(m.key)) || null, episodes,
     ranks, gains, metrics, spent, points: Math.max(0, POINTS_PER_LEVEL * (lv.level - 1) - spent),
-    chapters, bosses, quests, weekly, streak, days: days.length, speech, pending, pendingTasks };
+    chapters, bosses, quests, weekly, streak, days: days.length, speech, talks, talksWaiting, pending, pendingTasks };
 }
 export const priceOf = (key) => {
   const o = ITEM[key] || MOUNTS.find((m) => m.key === key);
-  return o && o.level > 1 ? o.level * PRICE : 0;
+  return o && o.level > 1 ? o.level * (PRICE[o.slot || "mount"] || PRICE.item) : 0;
 };
+export const levelFor = (key) => (ITEM[key] || MOUNTS.find((m) => m.key === key))?.level || 1;
+export const canBuy = (h, key) => !h.owns(key) && priceOf(key) > 0 && levelFor(key) <= h.level && priceOf(key) <= h.gold;
 export function talentState(h, t) {
-  const rank = h.ranks[t.key], value = h.metrics[t.metric] || 0, goal = t.goals[Math.min(rank, RANKS - 1)];
+  const rank = h.ranks[t.key], value = h.metrics[t.metric] || 0, goal = t.goals[Math.min(rank, RANKS - 1)], level = t.levels[Math.min(rank, RANKS - 1)];
+  const open = h.level >= level || value >= goal;
   const parentOk = !t.parent || h.ranks[t.parent] > 0;
-  return { rank, value, goal, full: rank >= RANKS, parentOk, can: rank < RANKS && h.points > 0 && parentOk && value >= goal };
+  return { rank, value, goal, level, open, full: rank >= RANKS, parentOk, can: rank < RANKS && h.points > 0 && parentOk && open };
 }

@@ -1,10 +1,10 @@
 // The hero of the student: live data, the page #hero/…, the card in the sidebar and the messages about new experience.
 // If the game rules are not published in Firebase yet, the hero stays hidden and the course works as before.
-import { db, doc, setDoc, updateDoc, onSnapshot, serverTimestamp } from "./fb.js?v=20261223b";
-import { esc, subId, friendlyError } from "./common.js?v=20261223b";
-import { computeHero, gameIndex, dayNo, talentState, priceOf } from "./game.js?v=20261223b";
-import { TALENTS, HEROES, ITEM } from "./game-config.js?v=20261223b";
-import { heroPageHTML, heroMini, pickerHTML, HERO_TABS } from "./hero-view.js?v=20261223b";
+import { db, doc, setDoc, updateDoc, onSnapshot, serverTimestamp } from "./fb.js?v=20261223c";
+import { esc, subId, friendlyError } from "./common.js?v=20261223c";
+import { computeHero, gameIndex, dayNo, talentState, priceOf, canBuy } from "./game.js?v=20261223c";
+import { TALENTS, HEROES, ITEM } from "./game-config.js?v=20261223c";
+import { heroPageHTML, heroMini, pickerHTML, HERO_TABS } from "./hero-view.js?v=20261223c";
 
 const H = { uid: null, view: false, on: false, hero: undefined, awards: null, activity: undefined, exr: {}, subs: {}, results: {}, tests: {}, unsub: {}, src: null, change: () => {}, waiting: new Set() };
 const ui = { slot: "", focus: "", shop: "head", picked: "" };
@@ -118,7 +118,7 @@ export function wireHero(root) {
     if (act === "portrait") return save({ portrait: Number(id) });
     if (act === "buy") {
       const cost = priceOf(id);
-      if (h.owns(id) || !cost || cost > h.gold || !confirm(`Buy for ✦ ${cost}? You will have ✦ ${h.gold - cost} left.`)) return;
+      if (!canBuy(h, id) || !confirm(`Buy for ✦ ${cost}? You will have ✦ ${h.gold - cost} left.`)) return;
       return save({ bought: [...h.bought, id] });
     }
     if (act === "learn") {
@@ -147,7 +147,7 @@ function watchProgress() {
     let old = null;
     try { old = JSON.parse(localStorage.getItem(key)); localStorage.setItem(key, JSON.stringify({ xp: h.xp, level: h.level })); } catch { return; }
     if (!old) return;
-    if (h.level > old.level) note(`<b>Level ${h.level}!</b><span>+${h.xp - old.xp} XP · new talent points and items</span><a href="#hero/talents">Open the talent tree</a>`, true);
+    if (h.level > old.level) note(`<b>Level ${h.level}!</b><span>+${h.xp - old.xp} XP · a talent point and new things in the shop</span><a href="#hero/talents">Open the talent tree</a>`, true);
     else if (h.xp > old.xp) note(`<b>+${h.xp - old.xp} XP</b><span>${h.need - h.into} XP to level ${h.level + 1}</span>`);
   }, 700);
 }

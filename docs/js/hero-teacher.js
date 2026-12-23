@@ -1,9 +1,9 @@
 // "Heroes" in the Teacher's Edition: levels and talents of the group, speaking points and quests.
-import { db, doc, getDoc, getDocs, setDoc, updateDoc, collection, query, where, serverTimestamp, arrayUnion } from "./fb.js?v=20261223b";
-import { esc } from "./common.js?v=20261223b";
-import { computeHero, gameIndex } from "./game.js?v=20261223b";
-import { INDEX_V, HEROES, SCHOOLS, RELICS, XP } from "./game-config.js?v=20261223b";
-import { portrait, questRow, talentsPage, characterPage } from "./hero-view.js?v=20261223b";
+import { db, doc, getDoc, getDocs, setDoc, updateDoc, collection, query, where, serverTimestamp, arrayUnion } from "./fb.js?v=20261223c";
+import { esc } from "./common.js?v=20261223c";
+import { computeHero, gameIndex } from "./game.js?v=20261223c";
+import { INDEX_V, HEROES, SCHOOLS, RELICS, XP } from "./game-config.js?v=20261223c";
+import { portrait, questRow, talentsPage, characterPage } from "./hero-view.js?v=20261223c";
 
 const HT = { key: "", at: 0, loading: false, error: "", rows: [], sel: "", focus: "" };
 export const refreshHeroes = () => { HT.key = ""; };
@@ -70,10 +70,10 @@ export function viewHeroes({ gid, students, group, units, render, selected }) {
   const { st, h, awards } = HT.rows.find((r) => r.st.uid === HT.sel);
   const log = [...(awards?.speech || [])].sort((a, b) => b.at - a.at).slice(0, 8);
   return `<div style="overflow-x:auto"><table class="t"><tr><th>Student</th><th>Level</th>${SCHOOLS.map((s) => `<th title="${esc(s.name)}">${esc(s.skill)}</th>`).join("")}<th></th></tr>${rows}</table></div>
-    <p class="muted">Correct answers and their share; for writing: texts, for consistency: days, for speaking: your points. The weakest skill is marked when it is below 80%. <button class="btn small" data-act="hero-refresh">Refresh</button></p>
+    <p class="muted">Correct answers and their share; for writing: texts, for consistency: days, for speaking: your points and finished discussions. The weakest skill is marked when it is below 80%. <button class="btn small" data-act="hero-refresh">Refresh</button></p>
     <div class="row" style="justify-content:space-between;margin-top:26px"><h3 style="margin:0">${esc(st.name)}</h3><a class="btn small" href="index.html?as=${encodeURIComponent(st.uid)}#hero/character">Open the student's page</a></div>
     ${h.hero ? `<div class="hero-app" style="margin:14px 0 18px">${characterPage(h, st.name, "", { readOnly: true })}</div>` : `<div class="box">${esc(st.name)} has not chosen a hero yet.</div>`}
-    <div class="th-forms"><div class="box"><b>Speaking points</b><p class="muted">After a lesson: 1 point = ${XP.speech} XP for Silver Tongue.</p>
+    <div class="th-forms"><div class="box"><b>Speaking points</b><p class="muted">After a lesson: 1 point = ${XP.speech} XP for Silver Tongue. Discussions and speaking tasks marked as done: <b>${h.talks + h.talksWaiting}</b>${h.talksWaiting ? `, ${h.talksWaiting} of them will count when you check the exercise or set the date “Done in class”` : ""}.</p>
         <label>For<select id="sp-type"><option value="fluency">Fluency</option><option value="accuracy">Accuracy and pronunciation</option></select></label>
         <label>Points<select id="sp-n"><option>1</option><option selected>2</option><option>3</option></select></label>
         <label>Comment (the student does not see it on the page)<input id="sp-note" maxlength="200"></label>

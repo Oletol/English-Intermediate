@@ -71,8 +71,15 @@ await s.waitForSelector(".hero-toast.big", { timeout: 5000 }); await shot(s, "2-
 assert.doesNotMatch(await s.textContent(".characterName"), /Level 1 /);
 await s.goto(`${BASE}/index.html#hero/treasury`); await s.waitForSelector("text=Hourglass");
 
+step("Талант закрыт, пока мал уровень и мало заданий");
+await s.goto(`${BASE}/index.html#hero/talents`); await s.click('[data-hero="talent"][data-id="grammar"]');
+assert.match(await s.textContent(".studyInfo"), /Reach level 3 or/); assert.equal(await s.locator('[data-hero="learn"]').count(), 0); await shot(s, "2b-closed");
+await s.click('[data-hero="talent"][data-id="grammar"]');
+await t.evaluate(() => { const d = JSON.parse(localStorage.getItem("mock:db")); d["heroAwards/S1"] = { uid: "S1", quests: { big: { title: "Long journey", xp: 3000, relic: 1, done: true, at: 1 } } }; localStorage.setItem("mock:db", JSON.stringify(d)); });
+
 step("Таланты: сначала основной, потом развилка");
 await s.goto(`${BASE}/index.html#hero/talents`);
+await s.reload(); await s.waitForSelector("text=6 free points");
 await s.click('[data-hero="talent"][data-id="tenses"]');
 assert.match(await s.textContent(".studyInfo"), /First learn “Rune Craft”/);
 await s.click('[data-hero="talent"][data-id="grammar"]'); await s.click('[data-hero="learn"][data-id="grammar"]');
@@ -98,6 +105,11 @@ await t.waitForFunction((id) => JSON.parse(localStorage.getItem("mock:db"))["exe
 
 step("Снаряжение, покупка, маунты, портреты");
 await s.goto(`${BASE}/index.html#hero/character`); await s.waitForSelector(".owned .socket");
+assert.equal(await s.locator('.owned [data-id="head:0"]').count(), 0, "вещь не достаётся сама");
+await s.goto(`${BASE}/index.html#hero/shop`);
+for (const k of ["head:0", "boots:0", "belt:0", "weapon:1"]) { await s.click(`[data-hero="shop"][data-id="${k.split(":")[0]}"]`); await s.click(`[data-hero="buy"][data-id="${k}"]`); await s.waitForSelector(`[data-hero="wear"][data-id="${k}"]`); }
+assert.ok(await s.locator('[data-hero="buy"][data-id="weapon:11"]').isDisabled());
+await s.goto(`${BASE}/index.html#hero/character`);
 for (const k of ["head:0", "boots:0", "belt:0", "weapon:1"]) { await s.click(`.owned [data-id="${k}"]`); await s.waitForSelector(`.owned .hasGear[data-id="${k}"]`); }
 await s.goto(`${BASE}/index.html#hero/shop`); await s.click('[data-hero="shop"][data-id="chest"]');
 await s.click('[data-hero="buy"][data-id="chest:0"], [data-hero="wear"][data-id="chest:0"]'); await s.waitForTimeout(200);

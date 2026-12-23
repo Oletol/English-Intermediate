@@ -1,8 +1,8 @@
 // Правила игры: расчёт героя без Firebase и браузера. Запуск: node --test tests/game.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeHero, gameIndex, levelOf, talentState, chapterRelic, priceOf, weekNo } from '../docs/js/game.js';
-import { TALENTS, SCHOOLS, ITEMS, ITEM, MOUNTS, RELICS, CHAPTER_RELICS } from '../docs/js/game-config.js';
+import { computeHero, gameIndex, levelOf, talentState, chapterRelic, priceOf, canBuy, weekNo } from '../docs/js/game.js';
+import { TALENTS, SCHOOLS, levelCost, ITEMS, ITEM, MOUNTS, RELICS, CHAPTER_RELICS } from '../docs/js/game-config.js';
 
 const items = (n) => Array.from({ length: n }, (_, i) => ({ id: String(i + 1) }));
 const content = { sections: [
@@ -43,36 +43,76 @@ test('текст, доработка и глава', () => {
   assert.equal(h.chapters.filter((c) => c.done).length, 1);
 });
 test('уровни растут без пропусков', () => {
-  assert.equal(levelOf(0).level, 1); assert.equal(levelOf(179).level, 1); assert.equal(levelOf(180).level, 2); assert.equal(levelOf(380).level, 3);
+  assert.equal(levelOf(0).level, 1); assert.equal(levelOf(249).level, 1); assert.equal(levelOf(250).level, 2); assert.equal(levelOf(600).level, 3);
 });
-test('развилка открывается после первого таланта, бонус добавляется к опыту', () => {
-  const rich = { ...base, awards: { quests: { q: { title: 'x', xp: 300, done: true } } } };
-  const root = TALENTS.find((t) => t.key === 'speech'), fork = TALENTS.find((t) => t.key === 'fluency');
-  const speech = [{ t: 'fluency', n: 20 }];
-  let h = computeHero({ ...rich, awards: { ...rich.awards, speech } });
-  assert.ok(h.points >= 2); assert.ok(talentState(h, root).can); assert.ok(!talentState(h, fork).can);
-  const before = h.xp;
-  h = computeHero({ ...rich, awards: { ...rich.awards, speech }, hero: { hero: 'elf-f', ranks: { speech: 1, fluency: 1, hacked: 99, vocab: 'x' } } });
+const xpTo = (level) => Array.from({ length: level - 1 }, (_, i) => levelCost(i + 1)).reduce((a, b) => a + b, 0);
+const quest = (xp) => ({ q: { title: 'x', xp, done: true } });
+const T = (k) => TALENTS.find((t) => t.key === k);
+test('талант открывает уровень или число заданий, но не сам опыт', () => {
+  let h = computeHero({ awards: { quests: quest(xpTo(3) - 1) } });
+  assert.deepEqual([h.level, h.points, talentState(h, T('speech')).can], [2, 1, false], 'очко есть, но уровень мал');
+  h = computeHero({ awards: { quests: quest(xpTo(3)) } });
+  assert.ok(talentState(h, T('speech')).can); assert.ok(!talentState(h, T('fluency')).can);
+  h = computeHero({ awards: { quests: quest(xpTo(6)) }, hero: { hero: 'elf-f', ranks: { speech: 1 } } });
+  assert.ok(talentState(h, T('fluency')).can, 'развилка с 6 уровня'); assert.ok(!talentState(h, T('speech')).can, 'второй ранг с 8 уровня');
+  // путь через упражнения: уровень 2, но заданий достаточно
+  const n = T('grammar').goals[0], ids = Array.from({ length: n }, (_, i) => 'x' + i);
+  const u = { id: 'u1', sections: [], game: { ex: Object.fromEntries(ids.map((id) => [id, { sec: 's', s: 'grammar', b: 'tenses', n: 5 }])) } };
+  const run = (ok) => computeHero({ units: [u], group: { releasedEx: { u1: ids } }, exr: { u1: { items: Object.fromEntries(ids.map((id) => [id, res(5, ok)])) } }, awards: { quests: quest(100) } });
+  h = run(3); assert.equal(h.level, 2); assert.ok(talentState(h, T('grammar')).can);
+  h = run(2); assert.equal(h.metrics['ex:grammar'], 0, 'меньше 60% верных – упражнение не засчитано');
+});
+test('бонусы талантов', () => {
+  const speech = [{ t: 'fluency', n: 20 }], before = computeHero({ awards: { speech } }).xp;
+  const h = computeHero({ awards: { speech }, hero: { hero: 'elf-f', ranks: { speech: 1, fluency: 1, hacked: 99, vocab: 'x' } } });
   assert.equal(h.xp, before + 10 + 20); assert.equal(h.spent, 2);
+});
+test('обсуждения: отметка студента засчитывается после проверки или даты преподавателя', () => {
+  const c = structuredClone(content); c.sections[0].blocks.push({ type: 'discussion', id: 'g1-talk', for: 'g1' }, { type: 'discussion', id: 'sp1', task: true });
+  const u = { ...unit, game: gameIndex({ id: 'u1' }, c) }, subs = { u1: { answers: { 'g1-talk': { done: '2026-12-23' }, sp1: { done: '2026-12-23' } } } };
+  let h = computeHero({ units: [u], subs }); assert.deepEqual([h.xp, h.talks, h.talksWaiting, h.pendingTasks], [0, 0, 2, 0]);
+  h = computeHero({ ...base, units: [u], subs }); assert.deepEqual([h.sources.speech, h.talks, h.talksWaiting], [5, 1, 1]);
+  h = computeHero({ ...base, units: [u], subs, group: { ...base.group, dates: { u1: { sp1: { done: '2026-12-23' } } } } }); assert.equal(h.sources.speech, 20);
+  assert.equal(h.chapters[0].total, 2, 'обсуждения не мешают закрыть главу');
+  h = computeHero({ units: [u], subs: { u1: { answers: { 'g1-talk': { done: '' } } } } }); assert.equal(h.talksWaiting, 0);
+});
+test('старые упражнения сохраняют опыт, но не входят в главу; служебные ключи не считаются', () => {
+  const c = structuredClone(content); c.sections[0].blocks[0].old = true;
+  c.sections[1].blocks.push({ type: 'exercise', id: 'l1', kind: 'gap', title: 'Notes', skill: 'listening', items: items(4) }, { type: 'exercise', id: 't1', kind: 'open', title: 'Say it', minWords: 50, transcript: true, items: items(1) });
+  const g = gameIndex({ id: 'u1' }, c), u = { ...unit, game: g };
+  assert.deepEqual([g.ex.l1.s, g.ex.l1.b, g.ex.t1.s], ['reading', 'story', 'speech']);
+  const h = computeHero({ ...base, units: [u] }); assert.equal(h.xp, 26);
+  assert.deepEqual([h.chapters[0].total, h.chapters[0].checked, h.chapters[0].items], [1, 0, 1]);
+  assert.equal(computeHero({ units: [u], subs: { u1: { answers: { t1: { _speech: '{"wpm":90}' } } } } }).pendingTasks, 0);
+  const t = computeHero({ ...base, units: [u], group: { feedbackEx: { u1: ['t1'] } }, exr: { u1: { feedback: { t1: { 1: { text: text(50) } } } } } });
+  assert.deepEqual([t.sources.speech, t.metrics.texts, t.talks], [40, 0, 1]);
 });
 test('недели подряд: пропуск не обнуляет лучший результат', () => {
   const d = (n) => 20000 - n * 7;
-  const h = computeHero({ activity: { days: { [d(5)]: 3, [d(4)]: 3, [d(3)]: 3, [d(0)]: 50 } }, today: 20000 });
+  const h = computeHero({ activity: { days: { [d(5)]: 3, [d(4)]: 3, [d(3)]: 3, [d(0)]: 70 } }, today: 20000 });
   assert.deepEqual([h.streak.best, h.streak.now, h.days], [3, 1, 4]);
-  assert.equal(h.weekly[1].value, 50); assert.equal(h.weekly[1].times, 1);
+  assert.equal(h.weekly[1].value, 70); assert.equal(h.weekly[1].times, 1);
   assert.equal(weekNo(4) - weekNo(3), 1, 'неделя начинается в понедельник (5.01.1970)');
 });
-test('золото и покупки: чужая вещь не надевается', () => {
-  const awards = { quests: { q: { xp: 900, done: true } } };
-  let h = computeHero({ awards, hero: { hero: 'elf-f', gear: { weapon: 11, head: 0 } } });
-  assert.equal(h.gear.weapon, undefined); assert.equal(h.gear.head, 0); assert.equal(h.gold, 450);
-  h = computeHero({ awards, hero: { hero: 'elf-f', bought: ['weapon:5'], gear: { weapon: 5 } } });
-  assert.equal(h.gear.weapon, 5); assert.equal(h.gold, 450 - priceOf('weapon:5'));
+test('вещи: нужен и уровень, и золото; некупленное не надевается', () => {
+  const awards = { quests: quest(xpTo(5)) };
+  let h = computeHero({ awards, hero: { hero: 'elf-f', gear: { head: 0 } } });
+  assert.equal(h.level, 5); assert.equal(h.gold, xpTo(5) / 2);
+  assert.equal(h.gear.head, undefined, 'уровень сам по себе вещь не даёт');
+  assert.ok(canBuy(h, 'head:0')); assert.ok(!canBuy(h, 'weapon:5'), 'уровень мал');
+  h = computeHero({ awards, hero: { hero: 'elf-f', bought: ['head:0'], gear: { head: 0 } } });
+  assert.equal(h.gear.head, 0); assert.equal(h.gold, xpTo(5) / 2 - priceOf('head:0'));
+});
+test('баланс: золота хватает не больше чем на половину доступных вещей', () => {
+  for (const L of [3, 5, 10, 15, 20, 23]) {
+    const cost = [...ITEMS, ...MOUNTS].filter((o) => o.level <= L).reduce((n, o) => n + priceOf(o.key), 0);
+    assert.ok(xpTo(L) / 2 < cost / 2, `уровень ${L}`); assert.ok(xpTo(L) / 2 > cost / 5, `уровень ${L}: слишком трудно`);
+  }
 });
 test('данные настроек целы', () => {
   assert.equal(new Set(TALENTS.map((t) => t.key)).size, 18);
   assert.equal(new Set(ITEMS.map((o) => o.key)).size, ITEMS.length);
-  for (const t of TALENTS) assert.ok(t.goals[0] < t.goals[1] && t.goals[1] < t.goals[2] && !!t.xp !== !!t.gold, t.key);
+  for (const t of TALENTS) assert.ok(t.goals[0] < t.goals[1] && t.goals[1] < t.goals[2] && t.levels[0] < t.levels[1] && t.levels[1] < t.levels[2] && !!t.xp !== !!t.gold, t.key);
   for (const r of Object.values(CHAPTER_RELICS)) assert.ok(RELICS[r]);
   assert.ok(RELICS[chapterRelic('u9/new')]); assert.equal(SCHOOLS.length, 6); assert.equal(MOUNTS.length, 6);
   for (const o of ITEMS) assert.ok(o.level >= 1 && ITEM[o.key] === o);

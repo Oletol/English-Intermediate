@@ -27,7 +27,7 @@ await t.evaluate((day) => {
     "users/S3": { name: "Clara", email: "clara@mail.ru", groupId: "CLARA" }, "groups/CLARA": { name: "Clara", openUnits: [], releasedUnits: [] },
     "groups/ANNA": { name: "Anna", openUnits: ["u1"], releasedUnits: [], openSections: {} },
     "heroes/S1": hero("S1", "elf-f"), "heroes/S2": hero("S2", "elf-m"), "activity/S2": { uid: "S2", days: { [day]: 45 } },
-    "heroAwards/S2": { uid: "S2", speech: [{ id: "a", t: "fluency", n: 30, note: "", at: 1 }] } }));
+    "heroAwards/S2": { uid: "S2", speech: [{ id: "a", t: "fluency", n: 70, note: "", at: 1 }] } }));
 }, day);
 await t.reload(); await login(t, "teacher@uni.ru", "secret1");
 await t.click('a[href="#tools/content"]'); await t.waitForSelector("#import-text");

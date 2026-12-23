@@ -1,7 +1,7 @@
 // How the hero, the equipment and the talent tree are drawn. Used by the student page and the Teacher's Edition.
-import { esc } from "./common.js?v=20261223b";
-import { HEROES, SCHOOLS, TALENTS, RANKS, XP, POINTS_PER_LEVEL, RELICS, SLOTS, TIERS, ITEMS, ITEM, SCENES, MOUNTS, PORTRAITS, PORTRAIT_LEVELS } from "./game-config.js?v=20261223b";
-import { talentState, priceOf } from "./game.js?v=20261223b";
+import { esc } from "./common.js?v=20261223c";
+import { HEROES, SCHOOLS, TALENTS, RANKS, PASS, XP, POINTS_PER_LEVEL, RELICS, SLOTS, TIERS, ITEMS, ITEM, SCENES, MOUNTS, PORTRAITS, PORTRAIT_LEVELS } from "./game-config.js?v=20261223c";
+import { talentState, priceOf, levelFor, canBuy } from "./game.js?v=20261223c";
 
 const IMG = "img/game/";
 const url = (n) => new URL(`${IMG}${n}.webp`, document.baseURI).href;
@@ -113,7 +113,7 @@ function levelPanel(h) {
   return `<section class="parchment"><h2>To level ${h.level + 1}</h2>
     <div class="hline"><small>Experience</small><span>${h.into} / ${h.need}</span></div>${bar(h.into, h.need, "Experience")}
     <div class="hline"><small>This week</small><span>${plural(h.weekly[0].value, "day")} · ${plural(h.weekly[1].value, "answer")}</span></div>
-    ${h.pending ? `<p class="wait">✦ ${plural(h.pendingTasks, "exercise")} waiting for your teacher: up to <b>+${h.pending} XP</b></p>` : ""}</section>`;
+    ${h.pending ? `<p class="wait">✦ ${[h.pendingTasks ? plural(h.pendingTasks, "exercise") : "", h.talksWaiting ? plural(h.talksWaiting, "discussion") : ""].filter(Boolean).join(" and ")} waiting for your teacher: up to <b>+${h.pending} XP</b></p>` : ""}</section>`;
 }
 function skillsPanel(h) {
   return `<section class="parchment"><h2>Attributes</h2><table class="hnum"><thead><tr><th></th><th>Base</th><th>Gear</th><th>Total</th></tr></thead><tbody>
@@ -138,10 +138,10 @@ export function characterPage(h, name, slot, { readOnly = false } = {}) {
       <div class="bag"><div class="bagHead"><b>Inventory</b><span>✦ ${h.gold} gold</span></div>
         ${readOnly ? "" : `<small>Tap an item to put it on. Tap it again to take it off.</small>
         <div class="htabs small"><button type="button" class="${slot ? "" : "on"}" data-hero="slot" data-id="">All</button>${slots.map((k) => `<button type="button" class="${slot === k ? "on" : ""}" data-hero="slot" data-id="${k}">${SLOTS[k]}</button>`).join("")}</div>`}
-        <div class="owned">${own.map((o) => slotTile(o, h, { worn: h.gear[o.slot] === o.j, off: readOnly })).join("") || `<small>Nothing here yet. New items open with every level, or you can buy them for gold.</small>`}</div>
+        <div class="owned">${own.map((o) => slotTile(o, h, { worn: h.gear[o.slot] === o.j, off: readOnly })).join("") || `<small>Nothing here yet. Reach level 2 and buy your first thing in the shop.</small>`}</div>
         ${readOnly ? "" : `<div class="bagFoot"><a class="gbtn" href="#hero/shop">Equipment shop</a><a class="gbtn" href="#hero/mounts">Mounts</a></div>`}</div></div>
     <aside class="panels">${levelPanel(h)}${skillsPanel(h)}
-      ${readOnly ? "" : `<section class="parchment"><h2>Talents</h2><p>${h.points ? `You have <b>${plural(h.points, "free point")}</b>.` : `Every new level brings ${POINTS_PER_LEVEL} points.`}</p><a class="gbtn ${h.points ? "gold" : ""}" href="#hero/talents">Talent tree</a></section>`}</aside></div>`;
+      ${readOnly ? "" : `<section class="parchment"><h2>Talents</h2><p>${h.points ? `You have <b>${plural(h.points, "free point")}</b>.` : `Every new level brings ${plural(POINTS_PER_LEVEL, "point")}.`}</p><a class="gbtn ${h.points ? "gold" : ""}" href="#hero/talents">Talent tree</a></section>`}</aside></div>`;
 }
 
 function effectText(t) {
@@ -153,17 +153,17 @@ export function talentsPage(h, focus, { readOnly = false } = {}) {
   const tile = (t) => {
     const s = talentState(h, t);
     return `<button type="button" class="runeNode ${s.rank ? "learnt" : "dormant"} ${s.can ? "available" : ""}" data-hero="talent" data-id="${t.key}" aria-pressed="${focus === t.key}" title="${esc(t.what)}">
-      <span class="runeArt">${sprite(t.icon)}<b>${s.rank}/${RANKS}</b></span><strong>${esc(t.name)}</strong><small>${s.full ? "Mastered" : `${s.value} / ${s.goal}`}</small>${bar(s.full ? 1 : s.value, s.full ? 1 : s.goal)}</button>`;
+      <span class="runeArt">${sprite(t.icon)}<b>${s.rank}/${RANKS}</b></span><strong>${esc(t.name)}</strong><small>${s.full ? "Mastered" : s.open ? (s.parentOk ? "Open" : "Learn the first talent") : `Level ${s.level} or ${s.value} / ${s.goal}`}</small>${bar(s.full || s.open ? 1 : Math.max(s.value / s.goal, h.level / s.level), 1)}</button>`;
   };
   const detail = (t) => {
     const s = talentState(h, t);
-    const need = [s.parentOk ? "" : `First learn “${TALENTS.find((x) => x.key === t.parent).name}”`, s.value < s.goal ? `${s.goal - s.value} more to go` : "", h.points ? "" : "You need a talent point"].filter(Boolean).join(" · ");
-    return `<div class="studyInfo" aria-live="polite"><b>${esc(t.name)} · ${s.rank}/${RANKS}</b><small>${esc(t.what)}: ${s.value}${s.full ? "" : ` / ${s.goal}`}</small>
+    const need = [s.parentOk ? "" : `First learn “${TALENTS.find((x) => x.key === t.parent).name}”`, s.open ? "" : `Reach level ${s.level} or ${s.goal - s.value} more to go`, h.points ? "" : "You need a talent point"].filter(Boolean).join(" · ");
+    return `<div class="studyInfo" aria-live="polite"><b>${esc(t.name)} · ${s.rank}/${RANKS}</b><small>${s.full ? `${esc(t.what)}: ${s.value}` : `Opens at level ${s.level} or here: ${esc(t.what.charAt(0).toLowerCase() + t.what.slice(1))}, ${s.value} / ${s.goal}`}</small>
       <small>${effectText(t)}${h.gains[t.key] ? ` · now +${h.gains[t.key]} ${t.xp ? "XP" : "gold"}` : ""}</small>
       ${s.full ? "<small>Mastered</small>" : readOnly ? "" : s.can ? `<button type="button" class="gbtn gold" data-hero="learn" data-id="${t.key}">Learn for 1 point</button>` : `<small>${need}</small>`}</div>`;
   };
   return `<div class="treePage"><section class="parchment"><h2>Talent tree</h2><p><b>${plural(h.points, "free point")}</b> · ${h.spent} of ${TALENTS.length * RANKS} learnt</p>
-      <p>The first talent opens the fork below it. There are not enough points for everything at once, so choose your path. Every level brings ${POINTS_PER_LEVEL} points.</p>
+      <p>The first talent opens the fork below it. Each rank opens when you reach its level or complete enough tasks, whichever comes first. An exercise counts when at least ${PASS * 100}% of the answers are correct. Every level brings only ${plural(POINTS_PER_LEVEL, "point")}, so choose your path.</p>
       ${h.spent && !readOnly ? `<button type="button" class="gbtn" data-hero="reset-talents">Reset talents (free)</button>` : ""}</section>
     <div class="branches">${SCHOOLS.map((sc) => {
       const [root, ...fork] = TALENTS.filter((t) => t.school === sc.id), picked = [root, ...fork].find((t) => t.key === focus);
@@ -184,24 +184,25 @@ function questsPage(h) {
     <section class="parchment"><h2>Bosses</h2><p>A test is a boss. Score ${XP.bossPass * 100}% or more to win: +${XP.boss} XP on top of the points for your answers.</p>
       ${h.bosses.map((b) => `<article class="quest ${b.won ? "done" : ""}"><span class="socket q3 ${b.won ? "" : "dim"}">${relic(47)}</span><div><strong>${esc(b.title)}</strong><small>${b.score !== null ? `${b.score} / ${b.max} · ${b.won ? "defeated" : "it got away this time"}` : b.open ? "Waiting for you now" : "No result yet"}</small></div><span class="mark">${b.won ? "✓" : ""}</span></article>`).join("") || `<p>No tests yet.</p>`}</section></div>`;
 }
-const buyBtn = (key, h) => `<button type="button" class="gbtn" data-hero="buy" data-id="${key}" ${priceOf(key) > h.gold ? "disabled" : ""}>Buy · ✦ ${priceOf(key)}</button>`;
+const buyBtn = (key, h) => `<small>${levelFor(key) > h.level ? `Opens at level ${levelFor(key)}` : priceOf(key) > h.gold ? `${priceOf(key) - h.gold} more gold needed` : "You can buy it now"}</small>
+  <button type="button" class="gbtn" data-hero="buy" data-id="${key}" ${canBuy(h, key) ? "" : "disabled"}>Buy · ✦ ${priceOf(key)}</button>`;
 function shopPage(h, slot = "head") {
-  return `<section class="parchment"><div class="hline"><h2>Equipment</h2><b>✦ ${h.gold} gold</b></div><p>Every item opens at its level. With gold you can have it earlier. You get 1 gold for every 2 XP, and some talents bring more.</p>
+  return `<section class="parchment"><div class="hline"><h2>Equipment</h2><b>✦ ${h.gold} gold</b></div><p>Reach the level of a thing, then buy it. You get 1 gold for every 2 XP, and some talents bring more. The gold is not enough for everything, so choose what you really want.</p>
     <div class="htabs small">${Object.entries(SLOTS).map(([k, n]) => `<button type="button" class="${slot === k ? "on" : ""}" data-hero="shop" data-id="${k}">${n}</button>`).join("")}</div>
     <div class="market">${ITEMS.filter((o) => o.slot === slot).sort((a, b) => a.level - b.level).map((o) => {
       const own = h.owns(o.key), worn = h.gear[o.slot] === o.j;
       return `<article class="${own ? "" : "unowned"}"><span class="socket q${o.rank}">${art(o, h.hero)}</span><strong>${esc(o.name)}</strong><small>${TIERS[o.rank]} · ${bonusText(o)}</small>
-        ${own ? `<button type="button" class="gbtn ${worn ? "" : "gold"}" data-hero="wear" data-id="${o.key}">${worn ? "Take off" : "Put on"}</button>` : `<small>Level ${o.level}</small>${buyBtn(o.key, h)}`}</article>`;
+        ${own ? `<button type="button" class="gbtn ${worn ? "" : "gold"}" data-hero="wear" data-id="${o.key}">${worn ? "Take off" : "Put on"}</button>` : buyBtn(o.key, h)}</article>`;
     }).join("")}</div></section>`;
 }
 function mountsPage(h) {
   return `<section class="parchment"><div class="hline"><h2>Elven stables</h2><b>✦ ${h.gold} gold</b></div>
-    <p>Mounts love stories. Complete episodes and films in Watch &amp; Talk to win their trust: you have completed <b>${h.episodes}</b>.</p>
+    <p>Mounts love stories. Win their trust with completed episodes and films in Watch &amp; Talk (you have <b>${h.episodes}</b>), or reach the level and buy one.</p>
     <div class="mountGrid">${MOUNTS.map((m) => {
       const own = h.owns(m.key), on = h.mount?.key === m.key;
       return `<article class="steedCard ${own ? "" : "unowned"} ${on ? "saddled" : ""}"><div class="meadow" style="background-image:linear-gradient(#05102a52,#00112526 65%,#0b192c),url(${url("glade")})">${creature("mounts", m.cell)}</div><h3>${esc(m.name)}</h3>
         ${own ? `<small>${on ? "Travels with you" : "Waiting in the stables"}</small><button type="button" class="gbtn ${on ? "" : "gold"}" data-hero="ride" data-id="${m.key}">${on ? "Leave in the stables" : "Ride"}</button>`
-          : `<small>Level ${m.level} or ${plural(m.episodes, "episode")}</small>${bar(h.episodes, m.episodes)}${buyBtn(m.key, h)}`}</article>`;
+          : `<small>${h.episodes} of ${plural(m.episodes, "episode")}</small>${bar(h.episodes, m.episodes)}${buyBtn(m.key, h)}`}</article>`;
     }).join("")}</div></section>`;
 }
 function treasuryPage(h) {
