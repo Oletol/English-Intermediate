@@ -249,7 +249,7 @@ assert.equal(afterDeck, "none", "после карточек нет блока T
 step("Преподаватель видит черновик в реальном времени");
 await t.selectOption("#ctx-unit", "u1");
 await t.click('a[href="#tools/works"]');
-await t.waitForSelector("text=Anna Ivanova");
+await t.waitForSelector("#view >> text=Anna Ivanova");
 await t.waitForSelector(".pill.warn:text('draft')");
 
 step("Студент 1 сдаёт работу");
@@ -276,7 +276,7 @@ await s2.click("#submit-unit");
 await s2.waitForSelector(".ub-sub");
 
 step("Преподаватель оценивает открытый ответ");
-await t.waitForSelector("text=Boris Petrov");
+await t.waitForSelector("#view >> text=Boris Petrov");
 await t.click("tr:has-text('Anna Ivanova') [data-act=select-student]");
 await t.waitForSelector("#detail .g-score");
 await t.fill('#detail .g-score[data-ex="w2"]', "8");
@@ -358,7 +358,7 @@ await s2.reload();
 await s2.waitForSelector("text=We could not find your student profile");
 await shot(s2, "12-removed-student");
 await t.click('a[href="#tools/works"]');
-await t.waitForSelector('text=Anna Ivanova');
+await t.waitForSelector('#view >> text=Anna Ivanova');
 assert.ok(!(await t.textContent("#view")).includes("Boris Petrov"), "удалённого студента нет в Student work");
 
 assert.deepEqual(errors, [], "JS-ошибки на страницах");

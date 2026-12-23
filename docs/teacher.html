@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#14284A">
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/onest/onest-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/fonts.css?v=20261223a">
-<link rel="stylesheet" href="css/course.css?v=20261223a">
-<link rel="stylesheet" href="css/hero.css?v=20261223a">
+<link rel="stylesheet" href="css/fonts.css?v=20261223b">
+<link rel="stylesheet" href="css/course.css?v=20261223b">
+<link rel="stylesheet" href="css/hero.css?v=20261223b">
 </head>
 <body class="teacher">
 <a class="skip" href="#view">Skip to content</a>
@@ -42,7 +42,7 @@
     </nav>
     <div class="sb-foot">
       <div class="who"><b>Teacher</b><span id="me-email"></span></div>
-      <a href="index.html">Student view</a>
+      <a href="index.html" id="student-view" title="The course as the chosen student sees it">Student view</a>
       <button type="button" id="logout">Sign out</button>
     </div>
   </aside>
@@ -55,6 +55,7 @@
       <div class="sp"></div>
       <div class="ctx">
         <label>Group <select id="ctx-group"></select></label>
+        <label>Student <select id="ctx-student"></select></label>
         <label>Unit <select id="ctx-unit"></select></label>
       </div>
     </div>
@@ -62,5 +63,5 @@
   </div>
 </div>
 
-<script type="module" src="js/teacher.js?v=20261223a"></script>
+<script type="module" src="js/teacher.js?v=20261223b"></script>
 </body></html>

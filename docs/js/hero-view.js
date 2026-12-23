@@ -1,7 +1,7 @@
 // How the hero, the equipment and the talent tree are drawn. Used by the student page and the Teacher's Edition.
-import { esc } from "./common.js?v=20261223a";
-import { HEROES, SCHOOLS, TALENTS, RANKS, XP, POINTS_PER_LEVEL, RELICS, SLOTS, TIERS, ITEMS, ITEM, SCENES, MOUNTS, PORTRAITS, PORTRAIT_LEVELS } from "./game-config.js?v=20261223a";
-import { talentState, priceOf } from "./game.js?v=20261223a";
+import { esc } from "./common.js?v=20261223b";
+import { HEROES, SCHOOLS, TALENTS, RANKS, XP, POINTS_PER_LEVEL, RELICS, SLOTS, TIERS, ITEMS, ITEM, SCENES, MOUNTS, PORTRAITS, PORTRAIT_LEVELS } from "./game-config.js?v=20261223b";
+import { talentState, priceOf } from "./game.js?v=20261223b";
 
 const IMG = "img/game/";
 const url = (n) => new URL(`${IMG}${n}.webp`, document.baseURI).href;
@@ -120,11 +120,11 @@ function skillsPanel(h) {
     ${h.skills.map((s) => `<tr><th>${sprite(s.icon)}<span>${esc(s.name)}<small>${esc(s.skill)}</small></span></th><td>${s.base}</td><td class="plus">+${s.plus}</td><td><b>${s.base + s.plus}</b></td></tr>`).join("")}</tbody></table>
     <small>Gear bonuses do not affect XP or unlocks.</small></section>`;
 }
-function characterPage(h, name, slot) {
+export function characterPage(h, name, slot, { readOnly = false } = {}) {
   const rack = (keys) => keys.map((k) => {
     const o = h.gear[k] === undefined ? null : ITEM[`${k}:${h.gear[k]}`];
-    if (o) return slotTile(o, h, { worn: false });
-    return `<button type="button" class="socket vacant" data-hero="slot" data-id="${k}" title="${SLOTS[k]}: empty" aria-label="${SLOTS[k]}: empty">${art(ITEM[`${k}:0`], h.hero)}</button>`;
+    if (o) return slotTile(o, h, { off: readOnly });
+    return `<button type="button" class="socket vacant" ${readOnly ? "disabled" : ""} data-hero="slot" data-id="${k}" title="${SLOTS[k]}: empty" aria-label="${SLOTS[k]}: empty">${art(ITEM[`${k}:0`], h.hero)}</button>`;
   }).join("");
   const own = ITEMS.filter((o) => h.owns(o.key) && (!slot || o.slot === slot));
   const slots = Object.keys(SLOTS).filter((k) => ITEMS.some((o) => o.slot === k && h.owns(o.key)));
@@ -136,12 +136,12 @@ function characterPage(h, name, slot) {
         <div class="rack leftRack">${rack(["head", "shoulders", "chest", "arms", "boots"])}</div>
         <div class="rack rightRack">${rack(["charm", "cape", "belt", "ring", "weapon"])}</div></div>
       <div class="bag"><div class="bagHead"><b>Inventory</b><span>✦ ${h.gold} gold</span></div>
-        <small>Tap an item to put it on. Tap it again to take it off.</small>
-        <div class="htabs small"><button type="button" class="${slot ? "" : "on"}" data-hero="slot" data-id="">All</button>${slots.map((k) => `<button type="button" class="${slot === k ? "on" : ""}" data-hero="slot" data-id="${k}">${SLOTS[k]}</button>`).join("")}</div>
-        <div class="owned">${own.map((o) => slotTile(o, h, { worn: h.gear[o.slot] === o.j })).join("") || `<small>Nothing here yet. New items open with every level, or you can buy them for gold.</small>`}</div>
-        <div class="bagFoot"><a class="gbtn" href="#hero/shop">Equipment shop</a><a class="gbtn" href="#hero/mounts">Mounts</a></div></div></div>
+        ${readOnly ? "" : `<small>Tap an item to put it on. Tap it again to take it off.</small>
+        <div class="htabs small"><button type="button" class="${slot ? "" : "on"}" data-hero="slot" data-id="">All</button>${slots.map((k) => `<button type="button" class="${slot === k ? "on" : ""}" data-hero="slot" data-id="${k}">${SLOTS[k]}</button>`).join("")}</div>`}
+        <div class="owned">${own.map((o) => slotTile(o, h, { worn: h.gear[o.slot] === o.j, off: readOnly })).join("") || `<small>Nothing here yet. New items open with every level, or you can buy them for gold.</small>`}</div>
+        ${readOnly ? "" : `<div class="bagFoot"><a class="gbtn" href="#hero/shop">Equipment shop</a><a class="gbtn" href="#hero/mounts">Mounts</a></div>`}</div></div>
     <aside class="panels">${levelPanel(h)}${skillsPanel(h)}
-      <section class="parchment"><h2>Talents</h2><p>${h.points ? `You have <b>${plural(h.points, "free point")}</b>.` : `Every new level brings ${POINTS_PER_LEVEL} points.`}</p><a class="gbtn ${h.points ? "gold" : ""}" href="#hero/talents">Talent tree</a></section></aside></div>`;
+      ${readOnly ? "" : `<section class="parchment"><h2>Talents</h2><p>${h.points ? `You have <b>${plural(h.points, "free point")}</b>.` : `Every new level brings ${POINTS_PER_LEVEL} points.`}</p><a class="gbtn ${h.points ? "gold" : ""}" href="#hero/talents">Talent tree</a></section>`}</aside></div>`;
 }
 
 function effectText(t) {
@@ -217,7 +217,7 @@ function portraitsPage(h) {
 }
 export function heroPageHTML(h, tab, ui, name) {
   const page = { character: () => characterPage(h, name, ui.slot), talents: () => talentsPage(h, ui.focus), quests: () => questsPage(h), shop: () => shopPage(h, ui.shop), mounts: () => mountsPage(h), treasury: () => treasuryPage(h), portraits: () => portraitsPage(h) }[tab];
-  return `<div class="hero-app"><nav class="htabs" aria-label="Hero">${Object.entries(HERO_TABS).map(([k, n]) => `<a class="${k === tab ? "on" : ""}" href="#hero/${k}" ${k === tab ? `aria-current="page"` : ""}>${n}${k === "talents" && h.points ? `<b class="dot">${h.points}</b>` : ""}</a>`).join("")}</nav>${page()}</div>`;
+  return `<div class="hero-app"><nav class="htabs" aria-label="My Hero">${Object.entries(HERO_TABS).map(([k, n]) => `<a class="${k === tab ? "on" : ""}" href="#hero/${k}" ${k === tab ? `aria-current="page"` : ""}>${n}${k === "talents" && h.points ? `<b class="dot">${h.points}</b>` : ""}</a>`).join("")}</nav>${page()}</div>`;
 }
 // the small card in the sidebar
 export function heroMini(h, on) {

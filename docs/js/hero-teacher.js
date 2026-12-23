@@ -1,9 +1,9 @@
 // "Heroes" in the Teacher's Edition: levels and talents of the group, speaking points and quests.
-import { db, doc, getDoc, getDocs, setDoc, updateDoc, collection, query, where, serverTimestamp, arrayUnion } from "./fb.js?v=20261223a";
-import { esc } from "./common.js?v=20261223a";
-import { computeHero, gameIndex } from "./game.js?v=20261223a";
-import { INDEX_V, HEROES, SCHOOLS, RELICS, XP } from "./game-config.js?v=20261223a";
-import { portrait, questRow, talentsPage } from "./hero-view.js?v=20261223a";
+import { db, doc, getDoc, getDocs, setDoc, updateDoc, collection, query, where, serverTimestamp, arrayUnion } from "./fb.js?v=20261223b";
+import { esc } from "./common.js?v=20261223b";
+import { computeHero, gameIndex } from "./game.js?v=20261223b";
+import { INDEX_V, HEROES, SCHOOLS, RELICS, XP } from "./game-config.js?v=20261223b";
+import { portrait, questRow, talentsPage, characterPage } from "./hero-view.js?v=20261223b";
 
 const HT = { key: "", at: 0, loading: false, error: "", rows: [], sel: "", focus: "" };
 export const refreshHeroes = () => { HT.key = ""; };
@@ -52,14 +52,14 @@ function weakest(h) {
   return list.length > 1 && list[0].accuracy < 80 && list[0].accuracy < list.at(-1).accuracy ? list[0] : null;
 }
 
-export function viewHeroes({ gid, students, group, units, render }) {
+export function viewHeroes({ gid, students, group, units, render, selected }) {
   if (!group) return `<div class="box">Create a group first.</div>`;
   const key = gid + "|" + students.map((s) => s.uid).join();
   if (HT.key !== key || Date.now() - HT.at > 60000) setTimeout(() => load(gid, students, group, units, render), 0);
   if (HT.error) return `<div class="box">${esc(HT.error)}</div>`;
   if (HT.key.split("|")[0] !== gid) return `<p class="muted">Loading…</p>`;
   if (!HT.rows.length) return `<div class="box">There are no students in this group yet.</div>`;
-  if (!HT.rows.some((r) => r.st.uid === HT.sel)) HT.sel = HT.rows[0].st.uid;
+  HT.sel = HT.rows.some((r) => r.st.uid === selected) ? selected : HT.rows[0].st.uid;
   const rows = HT.rows.map(({ st, h }) => {
     const low = weakest(h);
     return `<tr><td><div class="th-name">${h.hero ? `<span class="th-face">${portrait(h.hero, h.portrait)}</span>` : ""}<span><b>${esc(st.name)}</b><br><span class="muted">${h.hero ? esc(HEROES[h.hero].title) : "No hero yet"}</span></span></div></td>
@@ -71,7 +71,8 @@ export function viewHeroes({ gid, students, group, units, render }) {
   const log = [...(awards?.speech || [])].sort((a, b) => b.at - a.at).slice(0, 8);
   return `<div style="overflow-x:auto"><table class="t"><tr><th>Student</th><th>Level</th>${SCHOOLS.map((s) => `<th title="${esc(s.name)}">${esc(s.skill)}</th>`).join("")}<th></th></tr>${rows}</table></div>
     <p class="muted">Correct answers and their share; for writing: texts, for consistency: days, for speaking: your points. The weakest skill is marked when it is below 80%. <button class="btn small" data-act="hero-refresh">Refresh</button></p>
-    <h3>${esc(st.name)}</h3>
+    <div class="row" style="justify-content:space-between;margin-top:26px"><h3 style="margin:0">${esc(st.name)}</h3><a class="btn small" href="index.html?as=${encodeURIComponent(st.uid)}#hero/character">Open the student's page</a></div>
+    ${h.hero ? `<div class="hero-app" style="margin:14px 0 18px">${characterPage(h, st.name, "", { readOnly: true })}</div>` : `<div class="box">${esc(st.name)} has not chosen a hero yet.</div>`}
     <div class="th-forms"><div class="box"><b>Speaking points</b><p class="muted">After a lesson: 1 point = ${XP.speech} XP for Silver Tongue.</p>
         <label>For<select id="sp-type"><option value="fluency">Fluency</option><option value="accuracy">Accuracy and pronunciation</option></select></label>
         <label>Points<select id="sp-n"><option>1</option><option selected>2</option><option>3</option></select></label>
@@ -89,14 +90,14 @@ export function viewHeroes({ gid, students, group, units, render }) {
       <div style="height:14px"></div>${talentsPage(h, HT.focus, { readOnly: true })}</div>`;
 }
 
-export function heroHandlers(b, { guard, toast, render, students }) {
+export function heroHandlers(b, { guard, toast, render, students, select }) {
   const uid = b.dataset.uid, ref = () => doc(db, "heroAwards", uid);
   const awards = () => HT.rows.find((r) => r.st.uid === uid)?.awards;
   const reload = (msg) => { toast(msg); document.activeElement?.blur(); refreshHeroes(); render(true); };
   const val = (id) => document.querySelector(id)?.value.trim() || "";
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   return {
-    "hero-select": () => { HT.sel = uid; render(true); },
+    "hero-select": () => select(uid),
     "hero-refresh": () => { refreshHeroes(); render(true); },
     "hero-speech": () => guard(async () => {
       const a = { id: newId(), t: val("#sp-type"), n: Number(val("#sp-n")), note: val("#sp-note"), at: Date.now() };

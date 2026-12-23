@@ -2,22 +2,25 @@
 // упражнения с автосохранением черновика, сдача работы, просмотр результатов.
 import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
-  sendPasswordResetEmail, signOut, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, query, orderBy,
+  sendPasswordResetEmail, signOut, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, query, orderBy, getDocs,
   serverTimestamp,
-} from "./fb.js?v=20261223a";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261223a";
+} from "./fb.js?v=20261223b";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261223b";
 import {
   esc, renderBlocks, readInput, fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, exercisesOf, isAuto,
   isTeacherChecked, wireFlashcards, countWords,
   ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor,
-} from "./common.js?v=20261223a";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261223a";
-import { feedbackHTML } from "./writing.js?v=20261223a";
-import { startHero, stopHero, syncHero, renderHeroNav, renderHeroPage, heroInvite, wireHero, countAnswer, saveActivity } from "./hero.js?v=20261223a";
+} from "./common.js?v=20261223b";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261223b";
+import { feedbackHTML } from "./writing.js?v=20261223b";
+import { startHero, stopHero, syncHero, renderHeroNav, renderHeroPage, heroInvite, wireHero, countAnswer, saveActivity } from "./hero.js?v=20261223b";
 
 const $ = (s) => document.querySelector(s);
+// Student view for the teacher: index.html?as=<student uid>. The page shows what this student sees,
+// live, and writes nothing to the database.
+const AS = new URLSearchParams(location.search).get("as");
 const S = {
-  user: null, profile: null, group: null, units: [],
+  user: null, uid: null, view: false, viewHtml: "", profile: null, group: null, units: [],
   content: {},   // unitId -> content | null (нет доступа)
   sub: {},       // unitId -> {answers, status, updatedAt, dirty}
   result: {},    // unitId -> result | null
@@ -69,27 +72,39 @@ wireAuthForm($("#auth-screen"), {
 });
 $("#logout").addEventListener("click", async () => { await flushSave(); signOut(auth); });
 
-onAuthStateChanged(auth, (user) => {
+const teacherAccount = async (user) => !!(await getDoc(doc(db, "teachers", user.uid)).catch(() => null))?.exists();
+onAuthStateChanged(auth, async (user) => {
   stopAll();
-  S.user = user;
+  S.user = user; S.uid = user?.uid || null; S.view = false;
+  if (user && AS) {
+    const teacher = await teacherAccount(user);
+    if (S.user !== user) return;
+    if (teacher) { S.view = true; S.uid = AS; }
+  }
+  document.body.classList.toggle("as-student", S.view);
+  $("#view-as").hidden = true;
+  $("#logout").hidden = S.view;
   $("#boot").hidden = true;
   $("#auth-screen").hidden = !!user;
   $("#app").hidden = !user;
   if (!user) return;
   $("#me-email").textContent = user.email;
 
-  S.unsub.push(onSnapshot(doc(db, "users", user.uid), async (snap) => {
+  if (S.view) showViewBar();
+  S.unsub.push(onSnapshot(doc(db, "users", S.uid), async (snap) => {
     if (!snap.exists()) {
       if (S.registering) return;
-      const isTeacher = (await getDoc(doc(db, "teachers", user.uid)).catch(() => null))?.exists();
-      $("#content").innerHTML = isTeacher
-        ? `<div class="locked-msg"><span class="big">${ICON.teacher}</span>You are signed in with a teacher account. <a href="teacher.html">Open the Teacher's Edition</a></div>`
+      const isTeacher = S.view || await teacherAccount(user);
+      if (S.user !== user) return;
+      if (isTeacher) { stopHero(); renderNav(); }
+      $("#content").innerHTML = isTeacher ? await chooseStudentHTML()
         : `<div class="locked-msg">We could not find your student profile. Please contact your teacher.</div>`;
       return;
     }
     const prevGroup = S.profile?.groupId;
     S.profile = snap.data();
     $("#me-name").textContent = S.profile.name;
+    if (S.view) $("#me-email").textContent = S.profile.email;
     if (S.profile.groupId !== prevGroup) subscribeGroup(S.profile.groupId);
   }));
 
@@ -97,9 +112,39 @@ onAuthStateChanged(auth, (user) => {
     S.units = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     syncHero(); renderNav(); renderMain();
   }));
-  startHero(user.uid, () => ({ units: S.units, group: S.group, content: S.content }),
-    () => { renderNav(); if (!route().unit || route().unit === "hero") renderMain(); });
+  startHero(S.uid, () => ({ units: S.units, group: S.group, content: S.content }),
+    () => { renderNav(); if (!route().unit || route().unit === "hero") renderMain(); }, S.view);
 });
+
+// ------------------------------------------------------------------ the teacher looks at the page as a student
+async function studentsByGroup() {
+  const [users, groups] = await Promise.all([getDocs(collection(db, "users")), getDocs(collection(db, "groups"))]);
+  const list = users.docs.map((d) => ({ uid: d.id, ...d.data() })).sort((a, b) => a.name.localeCompare(b.name));
+  return groups.docs.map((g) => ({ id: g.id, name: g.data().name || g.id, students: list.filter((u) => u.groupId === g.id) }))
+    .filter((g) => g.students.length).sort((a, b) => a.name.localeCompare(b.name));
+}
+async function chooseStudentHTML() {
+  const groups = await studentsByGroup().catch(() => []);
+  return `<header class="page-h"><div class="pe">Student view</div><h2>Choose a student</h2>
+      <p class="pl">You will see the course exactly as this student sees it. Nothing you do there is saved.</p></header>
+    ${groups.map((g) => `<h3>${esc(g.name)}</h3><div class="cards">${g.students.map((u) => `<a class="pg" href="index.html?as=${encodeURIComponent(u.uid)}"><span class="t">${esc(u.name)}</span></a>`).join("")}</div>`).join("") || `<div class="box">There are no students yet.</div>`}
+    <p><a href="teacher.html">Back to the Teacher's Edition</a></p>`;
+}
+async function showViewBar() {
+  const bar = $("#view-as");
+  const back = () => { const h = route().unit; return `teacher.html${h === "hero" ? "#tools/heroes" : h === "test" ? "#tools/tests" : location.hash}`; };
+  bar.hidden = false;
+  bar.innerHTML = `<b>Student view</b><select aria-label="Student"></select><span class="muted">view only, nothing is saved</span><a class="btn small" href="teacher.html">Back to the Teacher's Edition</a>`;
+  bar.querySelector("a").addEventListener("click", (e) => { e.currentTarget.href = back(); });
+  const groups = await studentsByGroup().catch(() => []);
+  const sel = bar.querySelector("select");
+  sel.innerHTML = groups.map((g) => `<optgroup label="${esc(g.name)}">${g.students.map((u) => `<option value="${esc(u.uid)}" data-g="${esc(g.id)}" ${u.uid === AS ? "selected" : ""}>${esc(u.name)}</option>`).join("")}</optgroup>`).join("");
+  sel.addEventListener("change", () => {
+    // the Teacher's Edition opens with the same student
+    try { const g = sel.selectedOptions[0].dataset.g; localStorage.setItem("t:gid", g); localStorage.setItem("t:view:" + g, sel.value); } catch {}
+    location.href = `index.html?as=${encodeURIComponent(sel.value)}${location.hash}`;
+  });
+}
 
 function stopAll() {
   stopHero();
@@ -137,7 +182,7 @@ function syncUnitSubscriptions() {
   }
   for (const id of S.group?.releasedUnits || []) {
     if (S.resultUnsub[id] || !S.sub[id]) continue;
-    S.resultUnsub[id] = onSnapshot(doc(db, "results", subId(id, S.user.uid)),
+    S.resultUnsub[id] = onSnapshot(doc(db, "results", subId(id, S.uid)),
       (snap) => { S.result[id] = snap.exists() ? snap.data() : null; renderMain(); },
       () => { S.result[id] = null; renderMain(); });
   }
@@ -149,18 +194,18 @@ function ensureUnit(unitId) {
     (snap) => { S.content[unitId] = snap.exists() ? snap.data() : null; renderMain(); },
     () => { S.content[unitId] = null; renderMain(); });
   // results of exercises that the teacher checks one by one
-  S.unitUnsub["exr:" + unitId] = onSnapshot(doc(db, "exerciseResults", subId(unitId, S.user.uid)),
+  S.unitUnsub["exr:" + unitId] = onSnapshot(doc(db, "exerciseResults", subId(unitId, S.uid)),
     (snap) => { S.exr[unitId] = snap.exists() ? snap.data() : null; S.exrVer++; renderMain(); },
     () => { S.exr[unitId] = null; });
   // Своя работа — тоже в реальном времени (преподаватель может «вернуть на доработку»)
   const key = "sub:" + unitId;
-  S.unitUnsub[key] = onSnapshot(doc(db, "submissions", subId(unitId, S.user.uid)), (snap) => {
+  S.unitUnsub[key] = onSnapshot(doc(db, "submissions", subId(unitId, S.uid)), (snap) => {
     const server = snap.exists() ? snap.data() : { answers: {}, status: "none" };
     const cur = S.sub[unitId];
     if (!cur) {
       S.sub[unitId] = { ...server, dirty: false };
       // локальная копия новее серверной? (например, вкладку закрыли до отправки)
-      const local = readLocal(unitId);
+      const local = S.view ? null : readLocal(unitId);
       const serverMs = server.updatedAt?.toMillis?.() || 0;
       if (local && local.ts > serverMs && server.status !== "submitted" && !isReleased(unitId)) {
         S.sub[unitId].answers = local.answers;
@@ -234,8 +279,8 @@ function renderMain() {
     const focus = document.activeElement?.closest?.("#content [data-hero]")?.dataset;
     const title = renderHeroPage(content, r.section, S.profile?.name || "");
     if (focus) content.querySelector(`[data-hero="${CSS.escape(focus.hero)}"][data-id="${CSS.escape(focus.id || "")}"]`)?.focus({ preventScroll: true });
-    document.title = `Hero · ${title}`;
-    setCrumb(`<b>Hero</b> &middot; ${esc(title)}`);
+    document.title = `My Hero · ${title}`;
+    setCrumb(`<b>My Hero</b> &middot; ${esc(title)}`);
     return;
   }
   if (!unit) {
@@ -290,9 +335,7 @@ function renderMain() {
     renderUnitBar(unit, sub, released, res);
     return;
   }
-  content.dataset.view = viewKey;
-  content.dataset.unit = unit.id;
-  content.innerHTML = `<header class="page-h"><div class="pe">${esc(unitLbl(unit))} &middot; ${secNo(unit, secIdx)}</div>
+  const html = `<header class="page-h"><div class="pe">${esc(unitLbl(unit))} &middot; ${secNo(unit, secIdx)}</div>
       <h2>${esc(sec.title)}</h2>${meta.subtitle || sec.subtitle ? `<p class="pl">${esc(meta.subtitle || sec.subtitle)}</p>` : ""}</header>`
     + renderBlocks(sec.blocks, (ex) => {
       const exDone = relEx.includes(ex.id);   // the teacher has checked this exercise
@@ -302,13 +345,18 @@ function renderMain() {
       return {
         itemExtra: fb ? (itemId) => feedbackHTML(fb[itemId], { checkedAt: fmtTime(fbAt) }) : null,
         answers: sub.answers?.[ex.id] || {},
-        readOnly: readOnly || exDone,
+        readOnly: readOnly || exDone || S.view,
         auto: res ? (isAuto(ex) ? res.auto?.[ex.id] || {} : null) : exDone ? S.exr[unit.id]?.items?.[ex.id] || {} : undefined,
         manual: res?.manual?.[ex.id],
         showPending: !!res,
         tag: ex.check === "teacher" && !res ? (exDone ? "Checked" : fb ? "Feedback ready – you can correct your text" : "Checked by your teacher") : "",
       };
     }, secNo(unit, secIdx)) + pagerHTML(unit, c, sec);
+  // the teacher is only looking: keep the page (cards, audio) as it is until something really changes
+  if (!S.view || content.dataset.view !== viewKey || S.viewHtml !== html) content.innerHTML = html;
+  S.viewHtml = html;
+  content.dataset.view = viewKey;
+  content.dataset.unit = unit.id;
   renderUnitBar(unit, sub, released, res);
 }
 
@@ -339,7 +387,7 @@ function renderUnitBar(unit, sub, released, res) {
       ? `<div class="ub ub-ret"><b>Your teacher has returned this work for revision${sub.returnedAt?.toDate ? ` (${fmtTime(sub.returnedAt)})` : ""}.</b>
          ${sub.returnNote ? `<span class="ret-note">${esc(sub.returnNote)}</span>` : ""}<span class="muted">Make your changes and submit the unit again.</span></div>` : "";
     html = ret + `<div class="ub"><span id="save-state" class="muted">${sub.dirty ? "Unsaved changes…" : sub.updatedAt ? "Draft saved " + fmtTime(sub.updatedAt) : "Your answers are saved automatically"}</span>
-      ${isWatch(unit) ? "" : `<button class="btn primary" id="submit-unit">Submit this unit</button>`}</div>`;
+      ${isWatch(unit) ? "" : `<button class="btn primary" id="submit-unit" ${S.view ? "disabled" : ""}>Submit this unit</button>`}</div>`;
   }
   bar.innerHTML = html;
   $("#submit-unit")?.addEventListener("click", () => submitUnit(unit.id));
@@ -350,7 +398,7 @@ $("#content").addEventListener("input", onAnswer);
 $("#content").addEventListener("change", onAnswer);
 function onAnswer(e) {
   const el = e.target;
-  if (!el.dataset?.item || el.disabled) return;
+  if (!el.dataset?.item || el.disabled || S.view) return;
   const wcEl = document.querySelector(`[data-wc="${CSS.escape(el.dataset.ex + ":" + el.dataset.item)}"]`);
   if (wcEl) wcEl.textContent = countWords(el.value);
   if ($("#content").dataset.test) { onTestAnswer(el); return; }
@@ -376,17 +424,17 @@ function scheduleSave(unitId) {
 
 async function saveDraft(unitId, status = "draft") {
   const sub = S.sub[unitId];
-  if (!sub || (!sub.dirty && status === "draft")) return;
+  if (S.view || !sub || (!sub.dirty && status === "draft")) return;
   sub.dirty = false;
   const data = {
-    uid: S.user.uid, groupId: S.profile.groupId, unitId,
+    uid: S.uid, groupId: S.profile.groupId, unitId,
     answers: sub.answers || {}, status, updatedAt: serverTimestamp(),
   };
   if (status === "submitted") data.submittedAt = serverTimestamp();
   // the teacher's comment on a returned work stays in the document
   if (sub.returnedAt) { data.returnNote = sub.returnNote || ""; data.returnedAt = sub.returnedAt; }
   setSaveState("Saving…");
-  const p = setDoc(doc(db, "submissions", subId(unitId, S.user.uid)), data);
+  const p = setDoc(doc(db, "submissions", subId(unitId, S.uid)), data);
   // запись уже в локальном кэше (IndexedDB) — даже офлайн она не потеряется
   setSaveState("Saved on this device…");
   try {
@@ -430,7 +478,7 @@ async function submitUnit(unitId) {
 function setSaveState(t) { const el = $("#save-state"); if (el) el.textContent = t; }
 
 // localStorage — страховка на окно между вводом и отправкой
-const lsKey = (unitId) => `draft:${S.user?.uid}:${unitId}`;
+const lsKey = (unitId) => `draft:${S.uid}:${unitId}`;
 function writeLocal(unitId, answers) { try { localStorage.setItem(lsKey(unitId), JSON.stringify({ ts: Date.now(), answers })); } catch {} }
 function readLocal(unitId) { try { return JSON.parse(localStorage.getItem(lsKey(unitId))); } catch { return null; } }
 function clearLocal(unitId) { try { localStorage.removeItem(lsKey(unitId)); } catch {} }
@@ -471,14 +519,14 @@ function visibleTests() {
     .filter(([key, t]) => t && (t.open || t.released || S.att[key]))
     .sort((a, b) => (a[1].title || "").localeCompare(b[1].title || ""));
 }
-const attRef = (key) => doc(db, "testAttempts", `${key}__${S.user.uid}`);
+const attRef = (key) => doc(db, "testAttempts", `${key}__${S.uid}`);
 
 function ensureAttempt(key) {
   if (S.attUnsub[key]) return;
   S.attUnsub[key] = onSnapshot(attRef(key), (snap) => {
     const a = snap.exists() ? snap.data({ serverTimestamps: "estimate" }) : null;
     S.att[key] = a;
-    if (a && S.tdraft[key] === undefined) S.tdraft[key] = structuredClone(a.answers || {});
+    if (a && (S.view || S.tdraft[key] === undefined)) S.tdraft[key] = structuredClone(a.answers || {});
     if (a && S.tcontent[key] === undefined && !snap.metadata.hasPendingWrites) loadTestContent(key);
     renderNav(); renderMain();
   }, () => { S.att[key] = null; renderMain(); });
@@ -493,7 +541,7 @@ async function loadTestContent(key) {
 }
 function ensureTestResult(key) {
   if (S.tresUnsub[key]) return;
-  S.tresUnsub[key] = onSnapshot(doc(db, "testResults", `${key}__${S.user.uid}`),
+  S.tresUnsub[key] = onSnapshot(doc(db, "testResults", `${key}__${S.uid}`),
     (snap) => { S.tres[key] = snap.exists() ? snap.data() : null; renderMain(); },
     () => { S.tres[key] = null; });
 }
@@ -523,7 +571,7 @@ function renderTest(key) {
     content.innerHTML = head + (t.open
       ? `<div class="box"><p><b>You have ${t.minutes} minutes for this test.</b> The timer starts when you click <b>Start the test</b> and cannot be paused.</p>
          <p>Your answers are saved automatically. When the time is up, the test closes and your answers are submitted as they are.</p>
-         <button class="btn primary" id="start-test">Start the test</button></div>`
+         <button class="btn primary" id="start-test" ${S.view ? "disabled" : ""}>Start the test</button></div>`
       : `<div class="locked-msg">This test is closed.</div>`);
     $("#start-test")?.addEventListener("click", () => startTest(key));
     return;
@@ -544,10 +592,10 @@ function renderTest(key) {
   content.innerHTML = head + (c.rubric ? `<div class="rubric">${c.rubric}</div>` : "")
     + renderBlocks(c.exercises || [], (ex) => ({
       answers: (S.tdraft[key] || a.answers || {})[ex.id] || {},
-      readOnly,
+      readOnly: readOnly || S.view,
       auto: res ? res.items?.[ex.id] || {} : undefined,
     }))
-    + (readOnly ? "" : `<div class="row" style="margin-top:24px"><button class="btn primary" id="submit-test">Submit the test</button></div>`);
+    + (readOnly ? "" : `<div class="row" style="margin-top:24px"><button class="btn primary" id="submit-test" ${S.view ? "disabled" : ""}>Submit the test</button></div>`);
   $("#submit-test")?.addEventListener("click", () => submitTest(key, true));
   renderTestBar(key, readOnly, res);
   if (!readOnly && timeUp === false) startTicker(key);
@@ -579,9 +627,10 @@ function startTicker(key) {
 }
 
 async function startTest(key) {
+  if (S.view) return;
   try {
     await setDoc(attRef(key), {
-      uid: S.user.uid, groupId: S.profile.groupId, testKey: key,
+      uid: S.uid, groupId: S.profile.groupId, testKey: key,
       startedAt: serverTimestamp(), updatedAt: serverTimestamp(), answers: {}, status: "in_progress",
     });
   } catch (e) { alert(friendlyError(e)); }
@@ -599,6 +648,7 @@ function onTestAnswer(el) {
   testTimer = setTimeout(() => saveTest(key), 800);
 }
 async function saveTest(key, status) {
+  if (S.view) return false;
   const data = { answers: S.tdraft[key] || {}, updatedAt: serverTimestamp() };
   if (status) data.status = status;
   setSaveState("Saving…");
@@ -607,7 +657,7 @@ async function saveTest(key, status) {
 }
 let submitting = false;
 async function submitTest(key, ask) {
-  if (submitting || S.att[key]?.status === "submitted") return;
+  if (S.view || submitting || S.att[key]?.status === "submitted") return;
   if (ask && !confirm("Submit the test now? You will not be able to change your answers.")) return;
   submitting = true;
   clearTimeout(testTimer);

@@ -1,18 +1,18 @@
 // The hero of the student: live data, the page #hero/…, the card in the sidebar and the messages about new experience.
 // If the game rules are not published in Firebase yet, the hero stays hidden and the course works as before.
-import { db, doc, setDoc, updateDoc, onSnapshot, serverTimestamp } from "./fb.js?v=20261223a";
-import { esc, subId, friendlyError } from "./common.js?v=20261223a";
-import { computeHero, gameIndex, dayNo, talentState, priceOf } from "./game.js?v=20261223a";
-import { TALENTS, HEROES, ITEM } from "./game-config.js?v=20261223a";
-import { heroPageHTML, heroMini, pickerHTML, HERO_TABS } from "./hero-view.js?v=20261223a";
+import { db, doc, setDoc, updateDoc, onSnapshot, serverTimestamp } from "./fb.js?v=20261223b";
+import { esc, subId, friendlyError } from "./common.js?v=20261223b";
+import { computeHero, gameIndex, dayNo, talentState, priceOf } from "./game.js?v=20261223b";
+import { TALENTS, HEROES, ITEM } from "./game-config.js?v=20261223b";
+import { heroPageHTML, heroMini, pickerHTML, HERO_TABS } from "./hero-view.js?v=20261223b";
 
-const H = { uid: null, on: false, hero: undefined, awards: null, activity: undefined, exr: {}, subs: {}, results: {}, tests: {}, unsub: {}, src: null, change: () => {}, waiting: new Set() };
+const H = { uid: null, view: false, on: false, hero: undefined, awards: null, activity: undefined, exr: {}, subs: {}, results: {}, tests: {}, unsub: {}, src: null, change: () => {}, waiting: new Set() };
 const ui = { slot: "", focus: "", shop: "head", picked: "" };
 
-// src() returns { units, group, content }
-export function startHero(uid, src, change) {
+// src() returns { units, group, content }; view: the teacher is looking at the page, nothing is written
+export function startHero(uid, src, change, view = false) {
   stopHero();
-  Object.assign(H, { uid, src, change, on: true });
+  Object.assign(H, { uid, src, change, view, on: true });
   const own = (coll, set) => {
     H.unsub[coll] = onSnapshot(doc(db, coll, uid), (s) => { set(s.exists() ? s.data() : null); changed(); },
       () => { if (coll === "heroes") { H.on = false; changed(); } else set(null); });
@@ -70,12 +70,12 @@ export function currentHero() {
 export function renderHeroNav(el, on) {
   el.hidden = !heroReady();
   if (el.hidden) return;
-  el.innerHTML = `<div class="sb-label">Hero</div>` + (H.hero?.hero ? heroMini(currentHero(), on)
+  el.innerHTML = `<div class="sb-label">My Hero</div>` + (H.hero?.hero ? heroMini(currentHero(), on)
     : `<a class="hero-mini new ${on ? "on" : ""}" href="#hero"><span><b>Choose your hero</b><small>Your adventure starts here</small></span></a>`);
 }
 export function renderHeroPage(el, tab, name) {
-  if (!H.on) { el.innerHTML = `<div class="locked-msg">The hero is not available yet.</div>`; return "Hero"; }
-  if (H.hero === undefined) { el.innerHTML = `<p class="muted">Loading…</p>`; return "Hero"; }
+  if (!H.on) { el.innerHTML = `<div class="locked-msg">The hero is not available yet.</div>`; return "My Hero"; }
+  if (H.hero === undefined) { el.innerHTML = `<p class="muted">Loading…</p>`; return "My Hero"; }
   if (!H.hero?.hero) { el.innerHTML = `<div class="hero-app">${pickerHTML(ui.picked)}</div>`; return "Choose your hero"; }
   const t = HERO_TABS[tab] ? tab : "character";
   el.innerHTML = heroPageHTML(currentHero(), t, ui, name);
@@ -93,6 +93,7 @@ export function wireHero(root) {
     if (!b || b.disabled || !heroReady()) return;
     const act = b.dataset.hero, id = b.dataset.id;
     if (act === "pick") { ui.picked = id; return H.change(); }
+    if (H.view && !["slot", "shop", "talent"].includes(act)) return note("<b>Student view</b><span>Only the student can change the hero.</span>");
     if (act === "choose") {
       if (!HEROES[ui.picked]) return;
       const name = HEROES[ui.picked].title;
@@ -141,7 +142,7 @@ let seenTimer = null;
 function watchProgress() {
   clearTimeout(seenTimer);
   seenTimer = setTimeout(() => {
-    if (!heroReady() || !H.hero?.hero || H.waiting.size || H.activity === undefined) return;
+    if (H.view || !heroReady() || !H.hero?.hero || H.waiting.size || H.activity === undefined) return;
     const h = currentHero(), key = `hero:${H.uid}`;
     let old = null;
     try { old = JSON.parse(localStorage.getItem(key)); localStorage.setItem(key, JSON.stringify({ xp: h.xp, level: h.level })); } catch { return; }
@@ -161,7 +162,7 @@ export function countAnswer(unit, ex, item, before, after) {
 // To save on writes, answers are sent in portions: the first of the day at once, then five at a time
 // or when the student leaves the page.
 export async function saveActivity(force = false) {
-  if (!H.on || H.activity === undefined || !fresh.size) return;
+  if (H.view || !H.on || H.activity === undefined || !fresh.size) return;
   const day = String(dayNo()), now = Number(H.activity?.days?.[day]) || 0;
   if (now && fresh.size < 5 && !force) return;
   const n = Math.min(500, now + fresh.size);

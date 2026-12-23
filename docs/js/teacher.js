@@ -4,17 +4,17 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, orderBy,
   writeBatch, arrayUnion, arrayRemove, serverTimestamp,
-} from "./fb.js?v=20261223a";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261223a";
+} from "./fb.js?v=20261223b";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261223b";
 import {
   esc, renderBlocks, renderExercise, exercisesOf, isAuto, gradeAuto, buildResult, keyText, norm,
   fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, KIND_LABEL, isTeacherChecked, gradeExercise, wireFlashcards, isManual,
   ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor, readInput, countWords,
-} from "./common.js?v=20261223a";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261223a";
-import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, unitGrammar, grammarUsed, GRAMMAR, feedbackHTML, sleep } from "./writing.js?v=20261223a";
-import { gameIndex } from "./game.js?v=20261223a";
-import { viewHeroes, heroHandlers, heroTalentClick, refreshHeroes, ensureGameIndex } from "./hero-teacher.js?v=20261223a";
+} from "./common.js?v=20261223b";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261223b";
+import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, unitGrammar, grammarUsed, GRAMMAR, feedbackHTML, sleep } from "./writing.js?v=20261223b";
+import { gameIndex } from "./game.js?v=20261223b";
+import { viewHeroes, heroHandlers, heroTalentClick, refreshHeroes, ensureGameIndex } from "./hero-teacher.js?v=20261223b";
 
 const $ = (s) => document.querySelector(s);
 const ls = {
@@ -42,6 +42,7 @@ const TOOLS = [
   { id: "tests", icon: ICON.clock, title: "Tests", sub: "Timed tests: open, watch, check" },
   { id: "stats", icon: ICON.chart, title: "Analytics", sub: "Difficult questions, heat map" },
   { id: "heroes", icon: ICON.star, title: "Heroes", sub: "Levels, talents, speaking points, quests" },
+  { id: "dates", icon: ICON.calendar, title: "Lesson dates", sub: "Done in class, set as homework" },
   { id: "groups", icon: ICON.users, title: "Groups & students", sub: "Group codes, moving and removing students" },
   { id: "content", icon: ICON.box, title: "Course content", sub: "Import units and keys" },
 ];
@@ -106,6 +107,16 @@ function fillCtx() {
 }
 $("#ctx-group").addEventListener("change", (e) => { T.gid = e.target.value; ls.set("gid", T.gid); T.selected = null; subscribeCtx(); render(); });
 $("#ctx-unit").addEventListener("change", (e) => setUnit(e.target.value));
+// the student whose answers, hero and Student view are shown now
+$("#ctx-student").addEventListener("change", (e) => { e.target.blur(); setStudent(e.target.value); });
+function setStudent(uid) { ls.set("view:" + T.gid, uid); render(true); }
+function fillStudent() {
+  const who = viewWho(), r = route();
+  $("#ctx-student").innerHTML = T.students.map((s) => `<option value="${esc(s.uid)}" ${s.uid === who ? "selected" : ""}>${esc(s.name)}</option>`).join("")
+    + (who === "me" ? `<option value="me" selected>${T.students.length ? "not chosen" : "no students yet"}</option>` : "");
+  $("#student-view").href = who === "me" ? "index.html"
+    : `index.html?as=${encodeURIComponent(who)}${r.unit ? location.hash : r.tool === "heroes" ? "#hero/character" : ""}`;
+}
 function setUnit(id) {
   if (!id || id === T.unitId) return;
   T.unitId = id; ls.set("unit", id); T.selected = null;
@@ -202,7 +213,7 @@ function renderNav() {
 
 function render(force = false) {
   if (!T.user || $("#app").hidden) return;
-  renderNav();
+  renderNav(); fillStudent();
   const r = route();
   // A unit page already on the screen is not drawn again while the student types: only the answers
   // in the fields are refreshed, so the teacher's own typing, audio and flashcards stay as they are.
@@ -216,8 +227,8 @@ function render(force = false) {
   if (r.unit) { $("#view").innerHTML = viewUnit(r); T.unitViewKey = unitViewKey(r); return; }
   const tool = TOOLS.find((t) => t.id === r.tool);
   $("#crumb").innerHTML = `<b>Teaching tools</b> &middot; ${tool.title}`;
-  const views = { access: viewAccess, works: viewWorks, tests: viewTests, stats: viewStats, content: viewContent, groups: viewGroups,
-    heroes: () => pageHead("Teaching tools", "Heroes", group() ? `Group ${esc(group().name)}` : "") + viewHeroes({ gid: T.gid, students: T.students, group: group(), units: T.units, render }) };
+  const views = { access: viewAccess, works: viewWorks, tests: viewTests, stats: viewStats, content: viewContent, groups: viewGroups, dates: viewDates,
+    heroes: () => pageHead("Teaching tools", "Heroes", group() ? `Group ${esc(group().name)}` : "") + viewHeroes({ gid: T.gid, students: T.students, group: group(), units: T.units, render, selected: viewWho() }) };
   $("#view").innerHTML = views[r.tool]();
 }
 
@@ -246,12 +257,12 @@ function viewUnit(r) {
   const prev = secs[i - 1], next = secs[i + 1];
   if (meta.status === "soon") return pageHead(`${esc(unitLbl(u))} &middot; ${secNo(u, i + 1)}`, esc(sec.title), esc(meta.subtitle || ""))
     + `<div class="locked-msg"><span class="big">${ICON.tools}</span>This part is still being prepared. Students cannot open it yet.</div>`;
-  return bar + viewBar(u) + pageHead(`${esc(unitLbl(u))} &middot; ${secNo(u, i + 1)}`, esc(sec.title), esc(meta.subtitle || sec.subtitle || ""))
+  return bar + viewBar(u) + (g && blocks.some((x) => x.type === "exercise") ? pageDates(u, sec) : "") + pageHead(`${esc(unitLbl(u))} &middot; ${secNo(u, i + 1)}`, esc(sec.title), esc(meta.subtitle || sec.subtitle || ""))
     + renderBlocks(blocks, (ex) => ({
       key: d.keys[ex.id] || {}, readOnly: false,
       answers: shownAnswers(u.id, ex.id), auto: marksFor(ex, shownAnswers(u.id, ex.id), d.keys[ex.id]), noScore: true,
       tag: ex.check === "teacher" ? (isManual(ex) ? "Writing check by the teacher" : "Checked by the teacher") : "",
-      before: ex.check === "teacher" && g ? (isManual(ex) ? writingBar(u, ex, g) : exerciseBar(u, ex, g)) : "",
+      before: !g ? "" : ex.check !== "teacher" ? `<div class="ex-bar">${exDates(u, ex, g)}</div>` : isManual(ex) ? writingBar(u, ex, g) : exerciseBar(u, ex, g),
     }), secNo(u, i + 1))
     + `<nav class="pager">
       ${prev ? `<a class="pg" href="#${u.id}/${prev.id}"><span class="d">Previous</span><span class="t">${secNo(u, i)} ${esc(prev.title)}</span></a>` : ""}
@@ -318,6 +329,11 @@ function patchUnit() {
   if (vs) vs.innerHTML = viewStatus();
   const clr = document.querySelector('#view [data-act="practice-clear"]');
   if (clr) clr.hidden = !Object.keys(T.practice[practiceKey(T.unitId)] || {}).length;
+  const dates = group()?.dates?.[T.unitId] || {};
+  document.querySelectorAll("#view input[data-date]").forEach((el) => {
+    const v = dates[el.dataset.dex]?.[el.dataset.date] || "";
+    if (el !== document.activeElement && el.value !== v) el.value = v;
+  });
   const cache = {};
   const of = (exId) => (cache[exId] ??= (() => { const a = shownAnswers(T.unitId, exId); return { a, m: marksFor(byId[exId], a, d.keys[exId]) || {} }; })());
   document.querySelectorAll("#view [data-ex][data-item]").forEach((el) => {
@@ -351,6 +367,67 @@ function onPractice(e) {
 document.addEventListener("input", onPractice);
 document.addEventListener("change", onPractice);
 
+// ------------------------------------------------------------------ dates: done in class, set as homework
+// groups/{gid}.dates[unitId][exId] = { done: "2026-12-23", set: "2026-12-23" }
+const DATE_KINDS = { done: "Done in class", set: "Homework set" };
+const todayISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const goodDate = (v) => /^20\d\d-\d\d-\d\d$/.test(v);
+const fmtDay = (v) => new Date(v + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "long", year: "numeric" });
+function exDates(u, ex, g) {
+  const d = g.dates?.[u.id]?.[ex.id] || {};
+  return `<span class="ex-dates">${Object.entries(DATE_KINDS).map(([k, name]) => `<span class="row"><label>${name} <input type="date" data-date="${k}" data-unit="${esc(u.id)}" data-dex="${esc(ex.id)}" value="${esc(d[k] || "")}"></label>
+    <button class="btn small" data-act="date-today" data-kind="${k}" data-unit="${esc(u.id)}" data-ex="${esc(ex.id)}">Today</button></span>`).join("")}</span>`;
+}
+function pageDates(u, sec) {
+  return `<div class="ub page-dates"><span class="row"><b>Dates for this page</b><input type="date" id="page-date" value="${todayISO()}" aria-label="Date"></span>
+    <span class="row">${Object.entries(DATE_KINDS).map(([k, name]) => `<button class="btn small" data-act="date-page" data-kind="${k}" data-unit="${esc(u.id)}" data-sec="${esc(sec.id)}">${name}: all exercises</button>`).join("")}</span></div>
+    <p class="muted tip">These buttons fill in only the exercises that have no such date yet. You can change or clear any date above its exercise.</p>`;
+}
+const setDates = (upd) => guard(() => updateDoc(doc(db, "groups", T.gid), upd));
+document.addEventListener("change", (e) => {
+  const el = e.target;
+  if (!el.matches?.("input[data-date]")) return;
+  // an unfinished year (0002, 0020…) is not saved while the teacher is still typing
+  if (el.value ? goodDate(el.value) : !el.validity.badInput) setDates({ [`dates.${el.dataset.unit}.${el.dataset.dex}.${el.dataset.date}`]: el.value });
+});
+async function datePage(unitId, secId, kind) {
+  const day = $("#page-date").value;
+  if (!goodDate(day)) { toast("Choose a date first."); return; }
+  const g = group(), upd = {};
+  const sec = T.unitData[unitId].content.sections.find((s) => s.id === secId);
+  for (const b of sec.blocks) if (b.type === "exercise" && !g.dates?.[unitId]?.[b.id]?.[kind]) upd[`dates.${unitId}.${b.id}.${kind}`] = day;
+  const n = Object.keys(upd).length;
+  if (n) await setDates(upd);
+  if (!T.lastError) toast(n ? `${DATE_KINDS[kind]}, ${fmtDay(day)}: ${n} ${n === 1 ? "exercise" : "exercises"}.` : "All the exercises on this page already have this date filled in.");
+}
+function viewDates() {
+  const g = group();
+  const head = pageHead("Teaching tools", "Lesson dates", g ? `Group ${esc(g.name)}: what you did in class and what you set as homework. The dates are entered above each exercise in the unit.` : "");
+  if (!g) return head + `<div class="box">Create a group first.</div>`;
+  const days = {};
+  for (const u of T.units) {
+    const dates = Object.entries(g.dates?.[u.id] || {}).filter(([, d]) => d.done || d.set);
+    if (!dates.length) continue;
+    const data = T.unitData[u.id];
+    if (!data) { loadUnitData(u.id).then(() => render()); return head + `<p class="muted">Loading…</p>`; }
+    const map = Object.fromEntries(dates);
+    (data.content?.sections || []).forEach((sec, i) => {
+      let n = 0;
+      for (const b of sec.blocks) {
+        if (b.type !== "exercise" && !(b.type === "flashcards" && b.numbered)) continue;
+        n += 1;
+        for (const k of Object.keys(DATE_KINDS)) {
+          const day = map[b.id]?.[k];
+          if (b.type === "exercise" && day) ((days[day] ??= {})[k] ??= []).push(`<li><a href="#${esc(u.id)}/${esc(sec.id)}">${secNo(u, i + 1)}.${n}</a> ${esc(b.title || "")} <span class="muted">· ${esc(unitLbl(u))}, ${esc(sec.title)}</span></li>`);
+        }
+      }
+    });
+  }
+  const list = Object.keys(days).sort().reverse();
+  return head + (list.map((d) => `<div class="box day"><h3>${fmtDay(d)}</h3>${Object.entries(DATE_KINDS).map(([k, name]) => (days[d][k] ? `<p><b>${name}</b></p><ul>${days[d][k].join("")}</ul>` : "")).join("")}</div>`).join("")
+    || `<div class="box">No dates yet. Open a unit and enter a date above an exercise, or use “Dates for this page”.</div>`);
+}
+
 // Exercises marked "check": "teacher" are checked one at a time, when the teacher decides
 function exerciseBar(u, ex, g) {
   const done = (g.releasedEx?.[u.id] || []).includes(ex.id);
@@ -360,7 +437,7 @@ function exerciseBar(u, ex, g) {
       ? `<button class="btn small" data-act="check-ex" data-unit="${esc(u.id)}" data-ex="${esc(ex.id)}" title="Check again, e.g. for students who answered later">Re-check</button>
          <button class="btn small danger" data-act="uncheck-ex" data-unit="${esc(u.id)}" data-ex="${esc(ex.id)}">Hide results</button>`
       : `<button class="btn small good" data-act="check-ex" data-unit="${esc(u.id)}" data-ex="${esc(ex.id)}" ${g.openUnits.includes(u.id) ? "" : "disabled title=\"Open the unit for the group first\""}>Check this exercise now</button>`}
-  </div>`;
+    ${exDates(u, ex, g)}</div>`;
 }
 
 async function checkExercise(gid, unitId, exId) {
@@ -396,7 +473,7 @@ function writingBar(u, ex, g) {
     <span id="wcheck-progress" class="muted"></span>
     <button class="btn small good" data-act="check-writing" data-unit="${esc(u.id)}" data-ex="${esc(ex.id)}" ${g.openUnits.includes(u.id) ? "" : "disabled"}>${done ? "Check again" : "Check the writing now"}</button>
     ${done ? `<button class="btn small danger" data-act="hide-writing" data-unit="${esc(u.id)}" data-ex="${esc(ex.id)}">Hide feedback</button>` : ""}
-  </div>`;
+    ${exDates(u, ex, g)}</div>`;
 }
 
 async function checkWriting(gid, unitId, exId) {
@@ -510,7 +587,7 @@ function viewAccess() {
 
 document.addEventListener("change", (e) => {
   if (e.target.id === "show-correct") { T.showCorrect = e.target.checked; ls.set("showCorrect", T.showCorrect ? "1" : "0"); }
-  if (e.target.id === "view-who") { ls.set("view:" + T.gid, e.target.value); e.target.blur(); render(true); return; }
+  if (e.target.id === "view-who") { e.target.blur(); setStudent(e.target.value); return; }
   if (e.target.id === "inc-drafts") { T.includeDrafts = e.target.checked; render(true); }
   if (e.target.id === "g-filter") { T.groupFilter = e.target.value; render(true); }
   if (e.target.matches("select[data-move]")) guard(async () => {
@@ -539,7 +616,7 @@ document.addEventListener("click", (e) => {
   e.preventDefault();
   const act = b.dataset.act, u = b.dataset.unit;
   const handlers = {
-    ...heroHandlers(b, { guard, toast, render, students: T.students }),
+    ...heroHandlers(b, { guard, toast, render, students: T.students, select: setStudent }),
     "toggle-sec": () => guard(async () => {
       const g = group(), s = b.dataset.sec;
       const on = g.openUnits.includes(u) && secOpenFor(g, T.units.find((x) => x.id === u), s);
@@ -553,6 +630,8 @@ document.addEventListener("click", (e) => {
     }),
     "release": () => releaseUnit(T.gid, u),
     "practice-clear": () => { delete T.practice[practiceKey(u)]; render(true); },
+    "date-today": () => setDates({ [`dates.${u}.${b.dataset.ex}.${b.dataset.kind}`]: todayISO() }),
+    "date-page": () => datePage(u, b.dataset.sec, b.dataset.kind),
     "check-ex": () => checkExercise(T.gid, u, b.dataset.ex),
     "check-writing": () => checkWriting(T.gid, u, b.dataset.ex),
     "hide-writing": () => guard(async () => updateDoc(doc(db, "groups", T.gid), { [`feedbackEx.${u}`]: arrayRemove(b.dataset.ex) })),
@@ -974,6 +1053,8 @@ async function moveStudent(uid, from, to) {
       if (ex.length) upd[`releasedEx.${u}`] = arrayUnion(...ex);
       if (fb.length) upd[`feedbackEx.${u}`] = arrayUnion(...fb);
     }
+    for (const [u, exs] of Object.entries(gFrom.dates || {}))
+      for (const [ex, d] of Object.entries(exs)) if (!gTo.dates?.[u]?.[ex]) upd[`dates.${u}.${ex}`] = d;
     const rel = gFrom.releasedUnits.filter((x) => units.has(x));
     if (rel.length) upd.releasedUnits = arrayUnion(...rel);
     for (const k of tests) if (gFrom.tests?.[k] && !gTo.tests?.[k]) upd[`tests.${k}`] = gFrom.tests[k];
