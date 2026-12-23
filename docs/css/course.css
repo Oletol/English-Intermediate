@@ -587,3 +587,5 @@ body.teacher .auth-tabs button.on{border-color:var(--plum)}
 textarea.open-answer.transcript{background:#fbfaf6;cursor:default}
 .sp-line{font-size:12.5px;color:var(--mut);margin:2px 0 6px}
 .sp-line:empty{display:none}
+/* tables of data fit a phone */
+@media (max-width:480px){table.g{font-size:13px}table.g th,table.g td{padding-left:6px;padding-right:6px;overflow-wrap:break-word}}
