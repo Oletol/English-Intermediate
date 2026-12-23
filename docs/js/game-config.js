@@ -3,7 +3,7 @@
 
 // Raise this number after changing the rules in classify() (game.js): the teacher page then
 // rebuilds the exercise index of every unit by itself.
-export const INDEX_V = 2;
+export const INDEX_V = 3;
 
 export const HEROES = {
   "elf-f": { title: "Elven Scholar", img: "hero-f", portraits: "portraits-f", about: "Reads the old scrolls and never leaves a word unlearned." },
@@ -40,7 +40,7 @@ export const SCHOOLS = [
     { key: "weeks", name: "Unbroken Path", icon: 54, what: "Weeks in a row with at least one day of work", metric: "bestWeeks", goals: [6, 14, 28], gold: "flame", rate: .15 },
     { key: "chapters", name: "Last Page", icon: 21, what: "Completed chapters", metric: "chapters", goals: [5, 14, 32], xp: "chapter", rate: .1 }] },
   { id: "speech", name: "Silver Tongue", skill: "Speaking", icon: 49, color: "#ff9db4", nodes: [
-    { key: "speech", name: "Silver Tongue", icon: 49, what: "Finished discussions and speaking tasks", metric: "talks", goals: [25, 90, 230], xp: "speech", rate: .05 },
+    { key: "speech", name: "Silver Tongue", icon: 49, what: "Finished discussions and speaking tasks", metric: "talks", goals: [60, 200, 450], xp: "speech", rate: .05 },
     { key: "fluency", name: "Free River", icon: 55, what: "Points for fluency from your teacher", metric: "speech:fluency", goals: [14, 40, 95], xp: "speech.fluency", rate: .1 },
     { key: "accuracy", name: "Clear Voice", icon: 57, what: "Points for accuracy and pronunciation from your teacher", metric: "speech:accuracy", goals: [14, 40, 95], gold: "speech", rate: .15 }] },
 ];

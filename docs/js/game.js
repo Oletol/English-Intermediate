@@ -1,29 +1,32 @@
 // The rules of the game. No Firebase and no page here: the functions take the data and return the hero.
 // Experience is always calculated from checked work, so hiding a result or a new check corrects it.
 import { INDEX_V, SCHOOLS, TALENTS, RANKS, PASS, POINTS_PER_LEVEL, XP, levelCost, WEEKLY, STREAKS, RELICS, CHAPTER_RELICS,
-  ITEMS, ITEM, MOUNTS, PRICE, PORTRAIT_LEVELS } from "./game-config.js?v=20261223d";
+  ITEMS, ITEM, MOUNTS, PRICE, PORTRAIT_LEVELS } from "./game-config.js?v=20261223e";
 
 // ------------------------------------------------------------------ which talent an exercise develops
 // An exercise in course.json may say it itself: "skill": "vocab" | "grammar" | "reading" | "listening" | "writing"
 // and "branch": "phrases" | "forms" | "tenses" | "patterns" | "detail" | "story".
-// Without these fields the skill is worked out from the section and the title.
+// A missing skill or branch is worked out from the section and the title.
 const BRANCHES = { vocab: ["phrases", "forms"], grammar: ["tenses", "patterns"], reading: ["detail", "story"], writing: [] };
 export function classify(unit, section, ex) {
   const title = String(ex.title || "");
   const pick = (s, b = "") => ({ s, b: BRANCHES[s].includes(b) ? b : "" });
   if (ex.transcript) return { s: "speech", b: "" };                   // spoken answers turned into text
   if (ex.skill === "listening") return pick("reading", "story");      // recordings belong to stories
-  if (BRANCHES[ex.skill]) return pick(ex.skill, ex.branch);
+  const sec = `${section.id} ${section.title || ""} ${section.subtitle || ""}`;
+  const forms = /synonym|opposite|part.? of speech|word formation|find the word|compound|transformation/i.test(title);
+  const phrases = /phras|particle|preposition|idiom|partner|collocation|give and take|put it all/i.test(title);
+  if (BRANCHES[ex.skill]) return pick(ex.skill, ex.branch || {
+    vocab: forms ? "forms" : phrases ? "phrases" : "", grammar: /tense/i.test(sec) ? "tenses" : "patterns",
+    reading: unit.track === "watch" || /listening/i.test(sec) ? "story" : "detail" }[ex.skill]);
   if (ex.kind === "open" && Number(ex.minWords) > 0) return pick("writing");
   if (unit.track === "watch")
     return /^(what happened|who said|whose side|real or not|clues and|details and)/i.test(title) ? pick("reading", "story") : pick("vocab", "phrases");
-  const sec = `${section.id} ${section.title || ""} ${section.subtitle || ""}`;
   if (/grammar/i.test(sec)) return pick("grammar", /tense/i.test(sec) ? "tenses" : "patterns");
   if (/listening/i.test(sec)) return pick("reading", "story");
-  const forms = /synonym|opposite|part.? of speech|word formation|find the word/i.test(title);
   if (/reading|supplementary/i.test(sec) && !forms) return pick("reading", "detail");
   if (forms) return pick("vocab", "forms");
-  return pick("vocab", /phras|particle|preposition/i.test(title) ? "phrases" : "");
+  return pick("vocab", phrases ? "phrases" : "");
 }
 
 // A short index of the exercises, kept in units/{id}.game: the hero can be calculated

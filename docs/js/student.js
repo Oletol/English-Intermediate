@@ -4,18 +4,18 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, query, orderBy, getDocs,
   serverTimestamp,
-} from "./fb.js?v=20261223d";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261223d";
+} from "./fb.js?v=20261223e";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261223e";
 import {
   esc, renderBlocks, readInput, fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, isAuto,
   isTeacherChecked, wireFlashcards, countWords,
   currentExercises, hasAnswers, talkDone, shortDay, localISO,
   ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor,
-} from "./common.js?v=20261223d";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261223d";
-import { feedbackHTML } from "./writing.js?v=20261223d";
-import "./speaking.js?v=20261223d";
-import { startHero, stopHero, syncHero, renderHeroNav, renderHeroPage, heroInvite, wireHero, countAnswer, saveActivity } from "./hero.js?v=20261223d";
+} from "./common.js?v=20261223e";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261223e";
+import { feedbackHTML } from "./writing.js?v=20261223e";
+import "./speaking.js?v=20261223e";
+import { startHero, stopHero, syncHero, renderHeroNav, renderHeroPage, heroInvite, wireHero, countAnswer, saveActivity } from "./hero.js?v=20261223e";
 
 const $ = (s) => document.querySelector(s);
 // Student view for the teacher: index.html?as=<student uid>. The page shows what this student sees,

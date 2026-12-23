@@ -23,6 +23,11 @@ test('упражнения распределяются по талантам', 
     { type: 'exercise', id: 'c', kind: 'gap', title: 'Anything', skill: 'grammar', branch: 'patterns', items: [] }] }] }).ex;
   assert.deepEqual([w.a.s, w.a.b, w.b.s, w.c.s, w.c.b], ['reading', 'story', 'vocab', 'grammar', 'patterns']);
 });
+test('ветка таланта определяется по разделу и названию, если в файле курса её нет', () => {
+  const b = (sec, skill, title) => { const e = gameIndex({ id: 'u' }, { sections: [{ id: sec, title: sec, blocks: [{ type: 'exercise', id: 'x', kind: 'gap', skill, title, items: [] }] }] }).ex.x; return `${e.s}.${e.b}`; };
+  assert.deepEqual([b('listening', 'reading', 'Note completion'), b('supplementary', 'reading', 'Text 1'), b('vocabulary2', 'vocab', 'Word formation: good fences'), b('vocabulary2', 'vocab', 'Idioms for people'), b('vocabulary2', 'vocab', 'In real life')],
+    ['reading.story', 'reading.detail', 'vocab.forms', 'vocab.phrases', 'vocab.']);
+});
 test('опыт только за проверенное; скрытый результат опыта не даёт', () => {
   assert.equal(computeHero(base).xp, 10 + 16);
   assert.equal(computeHero({ ...base, group: {} }).xp, 0);
