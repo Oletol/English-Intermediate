@@ -4,15 +4,17 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, orderBy,
   writeBatch, arrayUnion, arrayRemove, serverTimestamp,
-} from "./fb.js?v=20261114a";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261114a";
+} from "./fb.js?v=20261223a";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261223a";
 import {
   esc, renderBlocks, renderExercise, exercisesOf, isAuto, gradeAuto, buildResult, keyText, norm,
   fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, KIND_LABEL, isTeacherChecked, gradeExercise, wireFlashcards, isManual,
   ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor, readInput, countWords,
-} from "./common.js?v=20261114a";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261114a";
-import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, unitGrammar, grammarUsed, GRAMMAR, feedbackHTML, sleep } from "./writing.js?v=20261114a";
+} from "./common.js?v=20261223a";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261223a";
+import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, unitGrammar, grammarUsed, GRAMMAR, feedbackHTML, sleep } from "./writing.js?v=20261223a";
+import { gameIndex } from "./game.js?v=20261223a";
+import { viewHeroes, heroHandlers, heroTalentClick, refreshHeroes, ensureGameIndex } from "./hero-teacher.js?v=20261223a";
 
 const $ = (s) => document.querySelector(s);
 const ls = {
@@ -39,6 +41,7 @@ const TOOLS = [
   { id: "works", icon: ICON.edit, title: "Student work", sub: "Answers, open-answer marking" },
   { id: "tests", icon: ICON.clock, title: "Tests", sub: "Timed tests: open, watch, check" },
   { id: "stats", icon: ICON.chart, title: "Analytics", sub: "Difficult questions, heat map" },
+  { id: "heroes", icon: ICON.star, title: "Heroes", sub: "Levels, talents, speaking points, quests" },
   { id: "groups", icon: ICON.users, title: "Groups & students", sub: "Group codes, moving and removing students" },
   { id: "content", icon: ICON.box, title: "Course content", sub: "Import units and keys" },
 ];
@@ -91,6 +94,7 @@ onAuthStateChanged(auth, async (user) => {
   T.unsub.push(onSnapshot(query(collection(db, "units"), orderBy("order")), (snap) => {
     T.units = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     if (!T.units.find((u) => u.id === T.unitId)) T.unitId = (T.units.find((u) => u.status !== "soon") || T.units[0])?.id || "";
+    ensureGameIndex(T.units);
     fillCtx(); subscribeCtx(); render();
   }));
 });
@@ -158,6 +162,7 @@ function route() {
 }
 window.addEventListener("hashchange", () => {
   const r = route();
+  if (r.tool === "heroes") refreshHeroes();
   if (r.unit) setUnit(r.unit);
   T.selected = r.tool === "works" ? T.selected : null;
   render(true);
@@ -204,14 +209,15 @@ function render(force = false) {
   if (!force && r.unit && r.unit === T.unitId && T.unitViewKey && T.unitViewKey === unitViewKey(r)) { patchUnit(); return; }
   // do not re-render while the teacher is typing a mark, comment, JSON or an answer
   const a = document.activeElement;
-  if (!force && a && $("#view").contains(a) && a.matches(".g-score,.g-comment,textarea.json,input[type=text],input:not([type]),[data-item]")) return;
+  if (!force && a && $("#view").contains(a) && a.matches(".g-score,.g-comment,textarea.json,input[type=text],input:not([type]),[data-item],.th-forms input,.th-forms select")) return;
   if (r.unit && r.unit !== T.unitId && T.units.some((u) => u.id === r.unit)) { setUnit(r.unit); return; }
   $("#wrap").classList.toggle("wide", !!r.tool && r.tool !== "content");
   T.unitViewKey = "";
   if (r.unit) { $("#view").innerHTML = viewUnit(r); T.unitViewKey = unitViewKey(r); return; }
   const tool = TOOLS.find((t) => t.id === r.tool);
   $("#crumb").innerHTML = `<b>Teaching tools</b> &middot; ${tool.title}`;
-  const views = { access: viewAccess, works: viewWorks, tests: viewTests, stats: viewStats, content: viewContent, groups: viewGroups };
+  const views = { access: viewAccess, works: viewWorks, tests: viewTests, stats: viewStats, content: viewContent, groups: viewGroups,
+    heroes: () => pageHead("Teaching tools", "Heroes", group() ? `Group ${esc(group().name)}` : "") + viewHeroes({ gid: T.gid, students: T.students, group: group(), units: T.units, render }) };
   $("#view").innerHTML = views[r.tool]();
 }
 
@@ -425,9 +431,13 @@ async function checkWriting(gid, unitId, exId) {
             grammarMissing: gram.filter((g) => !used.some((u) => u.id === g)).map((g) => GRAMMAR[g].label) });
         }
       }
+      // a text changed after the previous check counts as an improved one (the game gives XP for it)
+      const old = (await getDoc(doc(db, "exerciseResults", subId(unitId, s.uid)))).data() || {};
+      const improved = Object.entries(old.feedback?.[exId] || {}).some(([id, f]) => fb[id] && norm(f.text) !== norm(fb[id].text));
       await setDoc(doc(db, "exerciseResults", subId(unitId, s.uid)), {
         uid: s.uid, groupId: gid, unitId,
         feedback: { [exId]: fb }, feedbackAt: { [exId]: serverTimestamp() },
+        ...(improved ? { rev: { [exId]: (Number(old.rev?.[exId]) || 0) + 1 } } : {}),
       }, { merge: true });
       if (n < subs.length && !grammarError) await sleep(3200);   // LanguageTool: at most 20 requests a minute
     }
@@ -523,11 +533,13 @@ document.addEventListener("change", (e) => {
 });
 
 document.addEventListener("click", (e) => {
+  heroTalentClick(e, render);
   const b = e.target.closest("[data-act]");
   if (!b) return;
   e.preventDefault();
   const act = b.dataset.act, u = b.dataset.unit;
   const handlers = {
+    ...heroHandlers(b, { guard, toast, render, students: T.students }),
     "toggle-sec": () => guard(async () => {
       const g = group(), s = b.dataset.sec;
       const on = g.openUnits.includes(u) && secOpenFor(g, T.units.find((x) => x.id === u), s);
@@ -849,6 +861,7 @@ function splitUnit(u) {
     }
     return { id: s.id, title: s.title, ...(s.subtitle ? { subtitle: s.subtitle } : {}), blocks };
   });
+  meta.game = gameIndex({ id: u.id, track: u.track }, { sections });
   return { meta, content: { sections }, tests, keys: { exercises: keys, notes, tests: testKeys } };
 }
 
@@ -1003,6 +1016,8 @@ async function removeStudent(uid) {
       if (++n % 400 === 0) { await batch.commit(); batch = writeBatch(db); }
     }
     await batch.commit();
+    // the hero, the awards and the activity; before the game rules are published there is nothing to delete
+    await Promise.all(["heroes", "heroAwards", "activity"].map((c) => deleteDoc(doc(db, c, uid)).catch(() => {})));
     await deleteDoc(doc(db, "users", uid));
     if (T.selected === uid) T.selected = null;
     toast(`${st.name} has been removed from the course.`);

@@ -1,0 +1,225 @@
+// How the hero, the equipment and the talent tree are drawn. Used by the student page and the Teacher's Edition.
+import { esc } from "./common.js?v=20261223a";
+import { HEROES, SCHOOLS, TALENTS, RANKS, XP, POINTS_PER_LEVEL, RELICS, SLOTS, TIERS, ITEMS, ITEM, SCENES, MOUNTS, PORTRAITS, PORTRAIT_LEVELS } from "./game-config.js?v=20261223a";
+import { talentState, priceOf } from "./game.js?v=20261223a";
+
+const IMG = "img/game/";
+const url = (n) => new URL(`${IMG}${n}.webp`, document.baseURI).href;
+
+// ------------------------------------------------------------------ pictures from the sheets
+// [x, y, width, height] of every object on a 460-unit sheet
+const CROP = [
+  [3, 30, 110, 58], [121, 5, 106, 106], [261, 2, 54, 109], [347, 26, 109, 76],
+  [1, 117, 112, 109], [136, 116, 72, 111], [250, 117, 68, 109], [351, 128, 100, 84],
+  [11, 234, 96, 109], [117, 254, 112, 61], [234, 234, 108, 106], [374, 231, 57, 110],
+  [3, 375, 111, 69], [116, 346, 114, 110], [253, 345, 71, 110], [369, 346, 64, 110],
+  [12, 7, 103, 106], [128, 6, 86, 106], [242, 3, 95, 111], [346, 1, 113, 113],
+  [21, 118, 74, 111], [132, 117, 79, 112], [247, 116, 81, 113], [363, 116, 78, 112],
+];
+export function sprite(n, deg = 0) {
+  const [x, y, w, h] = n >= 48 ? [(n % 4) * 115 + 2, (Math.floor((n - 48) / 4) * 460) / 3 + 1, 111, 150]
+    : CROP[n] || [(n % 4) * 115 + 1, Math.floor((n % 16) / 4) * 115 + 1, 113, 113];
+  const file = ["items", "magic", "more", "pendants"][Math.floor(n / 16)];
+  return `<i class="piece" aria-hidden="true" style="--aspect:${w / h};background-image:url(${url(file)});background-size:${46000 / w}% ${46000 / h}%;background-position:${(x * 100) / (460 - w)}% ${(y * 100) / (460 - h)}%${deg ? `;filter:hue-rotate(${deg}deg)` : ""}"></i>`;
+}
+function creature(sheet, cell) {
+  const split = sheet === "mounts" ? 489 : 472, h = cell < 3 ? split : 1024 - split;
+  return `<i class="piece creature ${sheet === "mounts" ? "steed" : "pet"}" aria-hidden="true" style="--aspect:${512 / h};background-image:url(${url(sheet)});background-size:300% ${102400 / h}%;background-position:${(cell % 3) * 50}% ${cell < 3 ? 0 : 100}%"></i>`;
+}
+export const relic = (n) => `<i class="piece relic" aria-hidden="true" style="background-image:url(${url("relics")});background-position:${((n % 10) * 100) / 9}% ${Math.floor(n / 10) * 25}%"></i>`;
+const cuirass = (j, deg) => `<i class="piece" aria-hidden="true" style="--aspect:.735;background-image:url(${url("cuirass")});background-size:200% 100%;background-position:${j * 100}% 0${deg ? `;filter:hue-rotate(${deg}deg)` : ""}"></i>`;
+const sceneStyle = (o) => `background-image:url(${url(SCENES[o.art][0])});filter:hue-rotate(${SCENES[o.art][1]}deg)`;
+function art(o, hero) {
+  if (o.slot === "tome") return relic(o.art);
+  if (o.slot === "friend") return creature("pets", o.art);
+  if (o.slot === "scene") return `<i class="piece place" style="${sceneStyle(o)}"></i>`;
+  if (o.slot === "chest" && hero === "elf-m") return cuirass(o.j === 1 || o.j === 2 ? 1 : 0, o.shift);
+  return sprite(o.art, o.shift);
+}
+export const portrait = (hero, n) => `<i class="hero-face" role="img" aria-label="${esc(PORTRAITS[n])}" style="background-image:url(${url(HEROES[hero].portraits)});background-position:${(n % 5) * 25}% ${Math.floor(n / 5) * 50}%"></i>`;
+
+const bonusText = (o) => (o.bonus ? `+${o.bonus.n} ${SCHOOLS.find((s) => s.id === o.bonus.skill).name}` : "Scenery");
+const bar = (v, max, label = "") => `<div class="hbar" ${label ? `role="img" aria-label="${esc(label)}"` : ""}><i style="width:${max > 0 ? Math.max(0, Math.min(100, (100 * v) / max)).toFixed(1) : 0}%"></i></div>`;
+const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+
+// ------------------------------------------------------------------ the figure
+// [x, y, width, height, angle, mirrored] on a 533 × 800 figure
+const FIT = {
+  "elf-f": {
+    cape: [62, 123, 405, 627], chest: [202, 106, 136, 208], belt: [214, 229, 112, 65],
+    shoulders: [[164, 119, 78, 72, -6], [302, 121, 71, 69, 8, true]], arms: [[111, 217, 46, 79, 100], [351, 258, 45, 103, -19]],
+    head: [246, 16, 76, 22, -4], charm: [241, 122, 61, 83], ring: [391.5, 389, 10.5, 9, 16], tome: [370.5, 378, 27, 110, 7],
+    bootsGold: [[129, 584, 100, 204, 1], [272, 589, 100, 211, -1, true]], bootsSilver: [[135, 584, 92, 204, 1], [279, 589, 92, 211, -1, true]],
+  },
+  "elf-m": {
+    cape: [48, 112, 440, 640], chest: [188, 112, 172, 208], belt: [198, 296, 152, 60],
+    shoulders: [[142, 118, 92, 84, -6], [312, 120, 88, 82, 8, true]], arms: [[108, 212, 54, 84, 98], [362, 262, 52, 104, -14]],
+    head: [214, 13, 84, 24, -7], charm: [240, 116, 62, 84], ring: [391, 392, 11, 9, 16], tome: [372, 380, 27, 110, 7],
+    bootsGold: [[120, 566, 108, 222, 2], [264, 570, 108, 230, -2, true]], bootsSilver: [[126, 566, 100, 222, 2], [271, 570, 100, 230, -2, true]],
+  },
+};
+function figure(hero, gear) {
+  const F = FIT[hero], sel = (k) => (gear[k] === undefined ? null : ITEM[`${k}:${gear[k]}`]);
+  const part = (o, [x, y, w, h, a = 0, flip = false], cls = "") =>
+    `<span class="part layer-${o.slot} ${cls}" style="left:${x / 5.33333}%;top:${y / 8}%;width:${w / 5.33333}%;height:${h / 8}%;transform:rotate(${a}deg) scaleX(${flip ? -1 : 1})">${art(o, hero)}${o.slot === "head" ? art(o, hero) : ""}</span>`;
+  const metal = (o) => (o.j === 1 || o.j === 2 ? "moonRim" : "sunRim");
+  const layer = (k, cls = "") => {
+    const o = sel(k);
+    if (!o) return "";
+    const box = F[k];
+    return (Array.isArray(box[0]) ? box : [box]).map((b) => part(o, b, `${metal(o)} ${cls}`)).join("");
+  };
+  const w = sel("weapon"), boots = sel("boots"), tome = sel("tome"), pet = sel("friend");
+  let weapon = `<span class="shaft walkingStick"></span>`;
+  if (w) {
+    const j = w.j;
+    if ([4, 10, 12, 13].includes(j)) weapon = `<span class="shaft"></span>` + part(w, [43, 32, 94, 152], "enchanted");
+    else if (j === 0) weapon = part(w, [47.3, 25, 103, 198], "heldQuill");
+    else if (j === 2) weapon = part(w, [89.5 - 53.75 * 2.64, 241 - 46 * 2.64, 78 * 2.64, 112 * 2.64, 30, true]);
+    else if (j === 6) weapon = part(w, [14, 14, 152, 742]);
+    else if (j === 8) weapon = part(w, [-20, 55, 218, 237]);
+    else if ([1, 3, 5, 11].includes(j)) weapon = part(w, [33, j === 1 ? 195 : 170, 113, j === 1 ? 266 : 380]) + (j === 5 ? part(w, [277, 239, 94, 320, 26, true]) : "");
+    else weapon = part(w, [12, 20, 155, 262]);
+  }
+  const bootBoxes = boots && (metal(boots) === "moonRim" ? F.bootsSilver : F.bootsGold);
+  return `<div class="doll ${hero}" aria-hidden="true" style="--rig:url(${url(HEROES[hero].img)})">
+    ${layer("cape")}${weapon}<span class="baseElf ${boots ? "fittedFeet" : ""}"></span>
+    ${w?.j === 0 ? `<span class="quillGrip"></span>` : ""}
+    ${boots ? bootBoxes.map((b) => part(boots, b, metal(boots))).join("") : ""}
+    ${layer("chest")}${layer("belt")}${layer("shoulders")}${layer("arms")}${layer("head")}${layer("charm")}
+    ${tome ? `<span class="part layer-tome" style="left:${F.tome[0] / 5.33333}%;top:${F.tome[1] / 8}%;width:${F.tome[2] / 5.33333}%;height:${F.tome[3] / 8}%;transform:rotate(${F.tome[4]}deg)"><i class="piece" style="background-image:url(${url("spines")});background-size:559.82% 100%;background-position:${tome.j ? 76.408 : 23.592}% 0"></i></span><span class="overBook"></span>` : ""}
+    ${layer("ring", "enchanted")}
+    ${pet ? part(pet, [340, 612, 168, 168], "familiar") : ""}
+  </div>`;
+}
+
+// ------------------------------------------------------------------ pages
+export const HERO_TABS = { character: "Character", talents: "Talents", quests: "Quests", shop: "Equipment", mounts: "Mounts", treasury: "Treasury", portraits: "Portraits" };
+
+export function pickerHTML(picked) {
+  return `<section class="parchment picker"><h2>Choose your hero</h2>
+    <p>Your hero grows with your English: every checked exercise brings experience, talents and gold. <b>You choose once</b>, so take your time.</p>
+    <div class="pick-grid">${Object.entries(HEROES).map(([id, h]) => `<button type="button" class="pick ${picked === id ? "on" : ""}" data-hero="pick" data-id="${id}" aria-pressed="${picked === id}">
+      <span class="pick-art" style="background-image:linear-gradient(#0a142930,#0a1429c0),url(${url("glade")})"><i style="background-image:url(${url(h.img)})"></i></span>
+      <strong>${esc(h.title)}</strong><small>${esc(h.about)}</small></button>`).join("")}</div>
+    <button type="button" class="gbtn gold big" data-hero="choose" ${picked ? "" : "disabled"}>${picked ? `Begin as the ${esc(HEROES[picked].title)}` : "Choose a hero"}</button></section>`;
+}
+
+function slotTile(o, h, { worn = false, act = "wear", off = false } = {}) {
+  const tip = [o.name, TIERS[o.rank], bonusText(o), worn ? "worn" : ""].filter(Boolean).join(" · ");
+  return `<button type="button" class="socket q${o.rank} ${worn ? "hasGear" : ""}" title="${esc(tip)}" aria-label="${esc(tip)}" ${off ? "disabled" : ""} data-hero="${act}" data-id="${o.key}">${art(o, h.hero)}</button>`;
+}
+function levelPanel(h) {
+  return `<section class="parchment"><h2>To level ${h.level + 1}</h2>
+    <div class="hline"><small>Experience</small><span>${h.into} / ${h.need}</span></div>${bar(h.into, h.need, "Experience")}
+    <div class="hline"><small>This week</small><span>${plural(h.weekly[0].value, "day")} · ${plural(h.weekly[1].value, "answer")}</span></div>
+    ${h.pending ? `<p class="wait">✦ ${plural(h.pendingTasks, "exercise")} waiting for your teacher: up to <b>+${h.pending} XP</b></p>` : ""}</section>`;
+}
+function skillsPanel(h) {
+  return `<section class="parchment"><h2>Attributes</h2><table class="hnum"><thead><tr><th></th><th>Base</th><th>Gear</th><th>Total</th></tr></thead><tbody>
+    ${h.skills.map((s) => `<tr><th>${sprite(s.icon)}<span>${esc(s.name)}<small>${esc(s.skill)}</small></span></th><td>${s.base}</td><td class="plus">+${s.plus}</td><td><b>${s.base + s.plus}</b></td></tr>`).join("")}</tbody></table>
+    <small>Gear bonuses do not affect XP or unlocks.</small></section>`;
+}
+function characterPage(h, name, slot) {
+  const rack = (keys) => keys.map((k) => {
+    const o = h.gear[k] === undefined ? null : ITEM[`${k}:${h.gear[k]}`];
+    if (o) return slotTile(o, h, { worn: false });
+    return `<button type="button" class="socket vacant" data-hero="slot" data-id="${k}" title="${SLOTS[k]}: empty" aria-label="${SLOTS[k]}: empty">${art(ITEM[`${k}:0`], h.hero)}</button>`;
+  }).join("");
+  const own = ITEMS.filter((o) => h.owns(o.key) && (!slot || o.slot === slot));
+  const slots = Object.keys(SLOTS).filter((k) => ITEMS.some((o) => o.slot === k && h.owns(o.key)));
+  return `<div class="fittingRoom"><div class="parchment stage">
+      <div class="gallery"><div class="landscape" style="${sceneStyle(ITEM[`scene:${h.gear.scene}`])}"></div>
+        <div class="embers">${Array.from({ length: 14 }, (_, i) => `<i style="left:${((i * 41 + 8) % 91) + 4}%;top:${((i * 17 + 10) % 80) + 8}%;animation-delay:-${(i * 0.39).toFixed(2)}s"></i>`).join("")}</div>
+        <div class="characterName"><h1>${esc(name)}</h1>Level ${h.level} · ${esc(HEROES[h.hero].title)}${h.mount ? ` · rides a ${esc(h.mount.name.toLowerCase())}` : ""}</div>
+        ${figure(h.hero, h.gear)}
+        <div class="rack leftRack">${rack(["head", "shoulders", "chest", "arms", "boots"])}</div>
+        <div class="rack rightRack">${rack(["charm", "cape", "belt", "ring", "weapon"])}</div></div>
+      <div class="bag"><div class="bagHead"><b>Inventory</b><span>✦ ${h.gold} gold</span></div>
+        <small>Tap an item to put it on. Tap it again to take it off.</small>
+        <div class="htabs small"><button type="button" class="${slot ? "" : "on"}" data-hero="slot" data-id="">All</button>${slots.map((k) => `<button type="button" class="${slot === k ? "on" : ""}" data-hero="slot" data-id="${k}">${SLOTS[k]}</button>`).join("")}</div>
+        <div class="owned">${own.map((o) => slotTile(o, h, { worn: h.gear[o.slot] === o.j })).join("") || `<small>Nothing here yet. New items open with every level, or you can buy them for gold.</small>`}</div>
+        <div class="bagFoot"><a class="gbtn" href="#hero/shop">Equipment shop</a><a class="gbtn" href="#hero/mounts">Mounts</a></div></div></div>
+    <aside class="panels">${levelPanel(h)}${skillsPanel(h)}
+      <section class="parchment"><h2>Talents</h2><p>${h.points ? `You have <b>${plural(h.points, "free point")}</b>.` : `Every new level brings ${POINTS_PER_LEVEL} points.`}</p><a class="gbtn ${h.points ? "gold" : ""}" href="#hero/talents">Talent tree</a></section></aside></div>`;
+}
+
+function effectText(t) {
+  const pct = Math.round(t.rate * 100), key = t.xp || t.gold, sc = SCHOOLS.find((s) => s.id === key.split(".")[0]);
+  const from = key === "chapter" ? "completed chapters" : key.includes(".") ? "these tasks" : sc.skill.toLowerCase();
+  return `+${pct}% ${t.xp ? "XP" : "gold"} from ${from} per rank`;
+}
+export function talentsPage(h, focus, { readOnly = false } = {}) {
+  const tile = (t) => {
+    const s = talentState(h, t);
+    return `<button type="button" class="runeNode ${s.rank ? "learnt" : "dormant"} ${s.can ? "available" : ""}" data-hero="talent" data-id="${t.key}" aria-pressed="${focus === t.key}" title="${esc(t.what)}">
+      <span class="runeArt">${sprite(t.icon)}<b>${s.rank}/${RANKS}</b></span><strong>${esc(t.name)}</strong><small>${s.full ? "Mastered" : `${s.value} / ${s.goal}`}</small>${bar(s.full ? 1 : s.value, s.full ? 1 : s.goal)}</button>`;
+  };
+  const detail = (t) => {
+    const s = talentState(h, t);
+    const need = [s.parentOk ? "" : `First learn “${TALENTS.find((x) => x.key === t.parent).name}”`, s.value < s.goal ? `${s.goal - s.value} more to go` : "", h.points ? "" : "You need a talent point"].filter(Boolean).join(" · ");
+    return `<div class="studyInfo" aria-live="polite"><b>${esc(t.name)} · ${s.rank}/${RANKS}</b><small>${esc(t.what)}: ${s.value}${s.full ? "" : ` / ${s.goal}`}</small>
+      <small>${effectText(t)}${h.gains[t.key] ? ` · now +${h.gains[t.key]} ${t.xp ? "XP" : "gold"}` : ""}</small>
+      ${s.full ? "<small>Mastered</small>" : readOnly ? "" : s.can ? `<button type="button" class="gbtn gold" data-hero="learn" data-id="${t.key}">Learn for 1 point</button>` : `<small>${need}</small>`}</div>`;
+  };
+  return `<div class="treePage"><section class="parchment"><h2>Talent tree</h2><p><b>${plural(h.points, "free point")}</b> · ${h.spent} of ${TALENTS.length * RANKS} learnt</p>
+      <p>The first talent opens the fork below it. There are not enough points for everything at once, so choose your path. Every level brings ${POINTS_PER_LEVEL} points.</p>
+      ${h.spent && !readOnly ? `<button type="button" class="gbtn" data-hero="reset-talents">Reset talents (free)</button>` : ""}</section>
+    <div class="branches">${SCHOOLS.map((sc) => {
+      const [root, ...fork] = TALENTS.filter((t) => t.school === sc.id), picked = [root, ...fork].find((t) => t.key === focus);
+      return `<section class="parchment branch" style="--shine:${sc.color}"><h3>${esc(sc.skill)}</h3><div class="runePath ${h.ranks[root.key] ? "lit" : ""}">${tile(root)}<div class="fork">${fork.map(tile).join("")}</div>${picked ? detail(picked) : ""}</div></section>`;
+    }).join("")}</div></div>`;
+}
+
+export function questRow(q) {
+  return `<article class="quest ${q.done ? "done" : ""}"><span class="socket q1">${relic(Number(q.relic) || 0)}</span><div><strong>${esc(q.title)}</strong><small>${q.done ? "Completed" : "From your teacher"} · +${Number(q.xp) || 0} XP · ${esc(RELICS[Number(q.relic) || 0])}</small></div><span class="mark">${q.done ? "✓" : ""}</span></article>`;
+}
+function questsPage(h) {
+  const next = h.chapters.filter((c) => !c.done && c.open).slice(0, 4);
+  return `<div class="hgrid2"><section class="parchment"><h2>Quests of the week</h2>${h.weekly.map((q) => `<article class="quest ${q.value >= q.target ? "done" : ""}"><span class="socket q0">${sprite(q.icon)}</span><div><strong>${esc(q.name)}</strong><small>${esc(q.text)} · +${q.xp} XP</small>${bar(q.value, q.target)}<small>${Math.min(q.value, q.target)} / ${q.target}${q.times ? ` · completed ${q.times === 1 ? "once" : q.times + " times"}` : ""}</small></div><span class="mark">${q.value >= q.target ? "✓" : ""}</span></article>`).join("")}
+      <div class="hline"><small>Weeks in a row</small><span>${h.streak.now} · best ${h.streak.best}</span></div><small>A missed week takes nothing away: your best result stays.</small></section>
+    <section class="parchment"><h2>Quests from your teacher</h2>${h.quests.map(questRow).join("") || `<p>No quests yet. Your teacher can give you one at any time.</p>`}</section>
+    <section class="parchment"><h2>Chapters</h2><p>Finish every exercise of a section to complete the chapter: +${XP.chapter} XP and a find for the treasury.</p>
+      ${next.map((c) => `<article class="quest"><span class="socket q0 dim">${relic(c.relic)}</span><div><a href="#${esc(c.key)}"><strong>${esc(c.title)}</strong></a><small>${esc(c.subtitle)}</small>${bar(c.checked, c.total)}<small>${c.checked} of ${c.total} exercises checked</small></div></article>`).join("") || `<p>All open chapters are complete.</p>`}</section>
+    <section class="parchment"><h2>Bosses</h2><p>A test is a boss. Score ${XP.bossPass * 100}% or more to win: +${XP.boss} XP on top of the points for your answers.</p>
+      ${h.bosses.map((b) => `<article class="quest ${b.won ? "done" : ""}"><span class="socket q3 ${b.won ? "" : "dim"}">${relic(47)}</span><div><strong>${esc(b.title)}</strong><small>${b.score !== null ? `${b.score} / ${b.max} · ${b.won ? "defeated" : "it got away this time"}` : b.open ? "Waiting for you now" : "No result yet"}</small></div><span class="mark">${b.won ? "✓" : ""}</span></article>`).join("") || `<p>No tests yet.</p>`}</section></div>`;
+}
+const buyBtn = (key, h) => `<button type="button" class="gbtn" data-hero="buy" data-id="${key}" ${priceOf(key) > h.gold ? "disabled" : ""}>Buy · ✦ ${priceOf(key)}</button>`;
+function shopPage(h, slot = "head") {
+  return `<section class="parchment"><div class="hline"><h2>Equipment</h2><b>✦ ${h.gold} gold</b></div><p>Every item opens at its level. With gold you can have it earlier. You get 1 gold for every 2 XP, and some talents bring more.</p>
+    <div class="htabs small">${Object.entries(SLOTS).map(([k, n]) => `<button type="button" class="${slot === k ? "on" : ""}" data-hero="shop" data-id="${k}">${n}</button>`).join("")}</div>
+    <div class="market">${ITEMS.filter((o) => o.slot === slot).sort((a, b) => a.level - b.level).map((o) => {
+      const own = h.owns(o.key), worn = h.gear[o.slot] === o.j;
+      return `<article class="${own ? "" : "unowned"}"><span class="socket q${o.rank}">${art(o, h.hero)}</span><strong>${esc(o.name)}</strong><small>${TIERS[o.rank]} · ${bonusText(o)}</small>
+        ${own ? `<button type="button" class="gbtn ${worn ? "" : "gold"}" data-hero="wear" data-id="${o.key}">${worn ? "Take off" : "Put on"}</button>` : `<small>Level ${o.level}</small>${buyBtn(o.key, h)}`}</article>`;
+    }).join("")}</div></section>`;
+}
+function mountsPage(h) {
+  return `<section class="parchment"><div class="hline"><h2>Elven stables</h2><b>✦ ${h.gold} gold</b></div>
+    <p>Mounts love stories. Complete episodes and films in Watch &amp; Talk to win their trust: you have completed <b>${h.episodes}</b>.</p>
+    <div class="mountGrid">${MOUNTS.map((m) => {
+      const own = h.owns(m.key), on = h.mount?.key === m.key;
+      return `<article class="steedCard ${own ? "" : "unowned"} ${on ? "saddled" : ""}"><div class="meadow" style="background-image:linear-gradient(#05102a52,#00112526 65%,#0b192c),url(${url("glade")})">${creature("mounts", m.cell)}</div><h3>${esc(m.name)}</h3>
+        ${own ? `<small>${on ? "Travels with you" : "Waiting in the stables"}</small><button type="button" class="gbtn ${on ? "" : "gold"}" data-hero="ride" data-id="${m.key}">${on ? "Leave in the stables" : "Ride"}</button>`
+          : `<small>Level ${m.level} or ${plural(m.episodes, "episode")}</small>${bar(h.episodes, m.episodes)}${buyBtn(m.key, h)}`}</article>`;
+    }).join("")}</div></section>`;
+}
+function treasuryPage(h) {
+  const finds = [...h.chapters.map((c) => ({ relic: c.relic, from: c.title, done: c.done })), ...h.quests.map((q) => ({ relic: Number(q.relic) || 0, from: q.title, done: q.done }))];
+  return `<section class="parchment"><h2>Attic treasury</h2><p>Each completed chapter and each quest from your teacher leaves a find here. ${finds.filter((f) => f.done).length} of ${finds.length} found.</p>
+    <div class="market">${finds.map((f) => `<article class="${f.done ? "" : "unowned"}"><span class="socket q${f.done ? 2 : 0}">${relic(f.relic)}</span><strong>${f.done ? esc(RELICS[f.relic]) : "Not found yet"}</strong><small>${esc(f.from)}</small></article>`).join("")}</div></section>`;
+}
+function portraitsPage(h) {
+  return `<section class="parchment"><h2>Portraits</h2><p>The portrait is shown next to your name in the menu.</p><div class="faces">${PORTRAITS.map((n, i) => {
+    const own = PORTRAIT_LEVELS[i] <= h.level;
+    return `<button type="button" class="face ${own ? "" : "unowned"} ${h.portrait === i ? "on" : ""}" ${own ? "" : "disabled"} data-hero="portrait" data-id="${i}">${portrait(h.hero, i)}<strong>${n}</strong><small>${h.portrait === i ? "Chosen" : own ? "Choose" : `Level ${PORTRAIT_LEVELS[i]}`}</small></button>`;
+  }).join("")}</div></section>`;
+}
+export function heroPageHTML(h, tab, ui, name) {
+  const page = { character: () => characterPage(h, name, ui.slot), talents: () => talentsPage(h, ui.focus), quests: () => questsPage(h), shop: () => shopPage(h, ui.shop), mounts: () => mountsPage(h), treasury: () => treasuryPage(h), portraits: () => portraitsPage(h) }[tab];
+  return `<div class="hero-app"><nav class="htabs" aria-label="Hero">${Object.entries(HERO_TABS).map(([k, n]) => `<a class="${k === tab ? "on" : ""}" href="#hero/${k}" ${k === tab ? `aria-current="page"` : ""}>${n}${k === "talents" && h.points ? `<b class="dot">${h.points}</b>` : ""}</a>`).join("")}</nav>${page()}</div>`;
+}
+// the small card in the sidebar
+export function heroMini(h, on) {
+  return `<a class="hero-mini ${on ? "on" : ""}" href="#hero/character">${portrait(h.hero, h.portrait)}<span><b>Level ${h.level}</b><small>✦ ${h.gold} gold${h.points ? ` · ${plural(h.points, "talent point")}` : ""}</small>${bar(h.into, h.need, "Experience")}</span></a>`;
+}

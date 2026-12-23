@@ -237,6 +237,66 @@ service cloud.firestore {
       allow write: if isTeacher();
     }
 
+    // ---------- игра: персонаж, награды преподавателя, дни занятий ----------
+    // Опыт и уровень в базе не хранятся: они считаются по проверенным работам,
+    // которые студент изменить не может.
+    match /heroes/{uid} {
+      function validHero(d) {
+        return d.keys().hasOnly(['uid', 'hero', 'gear', 'mount', 'bought', 'ranks', 'portrait', 'createdAt', 'updatedAt'])
+          && d.uid == uid
+          && d.hero in ['elf-f', 'elf-m']
+          && d.gear is map && d.gear.size() <= 20
+          && d.mount is string && d.mount.size() <= 40
+          && d.bought is list && d.bought.size() <= 200
+          && d.ranks is map && d.ranks.size() <= 60
+          && d.portrait is int
+          && d.updatedAt == request.time;
+      }
+      allow read: if isTeacher() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn() && request.auth.uid == uid
+        && exists(docPath('users', uid))
+        && validHero(request.resource.data)
+        && request.resource.data.createdAt == request.time;
+      allow update: if
+        (signedIn() && request.auth.uid == uid
+          && validHero(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt
+          // персонаж выбирается один раз; новый выбор разрешает преподаватель (hero == '')
+          && (resource.data.hero == '' || request.resource.data.hero == resource.data.hero))
+        || (isTeacher()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hero'])
+          && request.resource.data.hero == '');
+      allow delete: if isTeacher();
+    }
+
+    // Очки за речь и квесты: пишет только преподаватель.
+    match /heroAwards/{uid} {
+      allow read: if isTeacher() || (signedIn() && request.auth.uid == uid);
+      allow write: if isTeacher();
+    }
+
+    // Сколько новых ответов студент дал за день: { uid, days: { "<номер дня с 1.01.1970>": число } }.
+    // Менять можно только сегодняшний день (± 1 из-за часовых поясов), прошлое не подделать.
+    match /activity/{uid} {
+      function today() { return request.time.toMillis() / 86400000; }
+      function days() { return [string(int(today()) - 1), string(int(today())), string(int(today()) + 1)]; }
+      function okDay(d, k) { return d.get(k, 1) is int && d.get(k, 1) >= 1 && d.get(k, 1) <= 500; }
+      function validActivity(d) {
+        return d.keys().hasOnly(['uid', 'days', 'updatedAt'])
+          && d.uid == uid && d.days is map && d.updatedAt == request.time
+          && okDay(d.days, days()[0]) && okDay(d.days, days()[1]) && okDay(d.days, days()[2]);
+      }
+      allow read: if isTeacher() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn() && request.auth.uid == uid
+        && exists(docPath('users', uid))
+        && validActivity(request.resource.data)
+        && request.resource.data.days.keys().hasOnly(days());
+      allow update: if signedIn() && request.auth.uid == uid
+        && validActivity(request.resource.data)
+        && request.resource.data.days.diff(resource.data.days).affectedKeys().hasOnly(days());
+      allow delete: if isTeacher();
+    }
+
     // ---------- результаты проверки ----------
     // id = "<unitId>__<uid>"; пишет только преподаватель.
     match /results/{rid} {

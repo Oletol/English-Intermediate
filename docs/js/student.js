@@ -4,15 +4,16 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, query, orderBy,
   serverTimestamp,
-} from "./fb.js?v=20261114a";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261114a";
+} from "./fb.js?v=20261223a";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261223a";
 import {
   esc, renderBlocks, readInput, fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, exercisesOf, isAuto,
   isTeacherChecked, wireFlashcards, countWords,
   ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor,
-} from "./common.js?v=20261114a";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261114a";
-import { feedbackHTML } from "./writing.js?v=20261114a";
+} from "./common.js?v=20261223a";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261223a";
+import { feedbackHTML } from "./writing.js?v=20261223a";
+import { startHero, stopHero, syncHero, renderHeroNav, renderHeroPage, heroInvite, wireHero, countAnswer, saveActivity } from "./hero.js?v=20261223a";
 
 const $ = (s) => document.querySelector(s);
 const S = {
@@ -35,6 +36,7 @@ document.querySelectorAll("[data-course-title]").forEach((el) => (el.textContent
 initShell();
 wireFlashcards();
 protectBook();
+wireHero($("#content"));
 wireUnitNav(document.querySelector("#unit-nav"), () => renderNav());
 wireUnitNav(document.querySelector("#watch-nav"), () => renderNav());
 
@@ -93,11 +95,14 @@ onAuthStateChanged(auth, (user) => {
 
   S.unsub.push(onSnapshot(query(collection(db, "units"), orderBy("order")), (snap) => {
     S.units = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    renderNav(); renderMain();
+    syncHero(); renderNav(); renderMain();
   }));
+  startHero(user.uid, () => ({ units: S.units, group: S.group, content: S.content }),
+    () => { renderNav(); if (!route().unit || route().unit === "hero") renderMain(); });
 });
 
 function stopAll() {
+  stopHero();
   S.unsub.forEach((u) => u()); S.unsub = [];
   Object.values(S.unitUnsub).forEach((u) => u()); S.unitUnsub = {};
   Object.values(S.resultUnsub).forEach((u) => u()); S.resultUnsub = {};
@@ -113,7 +118,7 @@ function subscribeGroup(gid) {
     S.group = snap.exists() ? snap.data() : { openUnits: [], releasedUnits: [] };
     $("#me-group").textContent = "Group: " + (S.group.name || gid);
     syncUnitSubscriptions();
-    renderNav(); renderMain();
+    syncHero(); renderNav(); renderMain();
   }, () => { S.group = { openUnits: [], releasedUnits: [] }; renderNav(); renderMain(); });
   S.unsub.push(() => groupUnsub?.());
 }
@@ -185,6 +190,7 @@ function renderNav() {
   const tests = visibleTests();
   $("#test-nav-wrap").hidden = !tests.length;
   const r = route();
+  renderHeroNav($("#hero-nav"), r.unit === "hero");
   $("#test-nav").innerHTML = tests.map(([key, t]) => {
     const a = S.att[key];
     const note = t.released ? "Results available" : !t.open ? "Closed" : a?.status === "submitted" ? "Submitted" : a ? "In progress" : `${t.minutes} min · open now`;
@@ -217,10 +223,21 @@ const secNo = (u, k) => secCode(u, S.units, k);
 function renderMain() {
   if (!S.user || !S.group) return;
   const r = route();
+  $(".main .wrap").classList.toggle("wide", r.unit === "hero");
   if (r.unit === "test") { renderTest(r.section); return; }
   const unit = S.units.find((u) => u.id === r.unit);
   const content = $("#content");
   content.dataset.test = "";
+  if (r.unit === "hero") {
+    $("#unit-bar").innerHTML = "";
+    content.dataset.view = ""; content.dataset.unit = "";
+    const focus = document.activeElement?.closest?.("#content [data-hero]")?.dataset;
+    const title = renderHeroPage(content, r.section, S.profile?.name || "");
+    if (focus) content.querySelector(`[data-hero="${CSS.escape(focus.hero)}"][data-id="${CSS.escape(focus.id || "")}"]`)?.focus({ preventScroll: true });
+    document.title = `Hero · ${title}`;
+    setCrumb(`<b>Hero</b> &middot; ${esc(title)}`);
+    return;
+  }
   if (!unit) {
     const open = S.units.filter((u) => isOpen(u.id) && u.status !== "soon" && (!isWatch(u) || (u.sections || []).some((s) => secOpen(u, s.id))));
     document.title = COURSE_TITLE;
@@ -229,6 +246,7 @@ function renderMain() {
     content.dataset.view = "";
     content.innerHTML = `<header class="page-h"><div class="pe">Welcome</div><h2>Hello${S.profile ? ", " + esc(S.profile.name) : ""}!</h2>
       <p class="pl">${open.length ? "Choose a unit to start working." : "No units are open yet. They will appear here automatically as soon as your teacher opens them."}</p></header>
+      ${heroInvite()}
       ${visibleTests().filter(([, t]) => t.open).map(([key, t]) => `<div class="ub ub-res"><span><b>Test: ${esc(t.title)}</b> · ${t.minutes} minutes</span><a class="btn primary" href="#test/${esc(key)}">Go to the test</a></div>`).join("")}
       ${open.length ? `<div class="cards">${open.map((u) => `<a class="pg" href="#${esc(u.id)}"><span class="d">${esc(unitLbl(u))}</span><span class="t">${esc(u.title)}</span></a>`).join("")}</div>` : ""}`;
     return;
@@ -339,10 +357,11 @@ function onAnswer(e) {
   const unitId = $("#content").dataset.unit;
   const sub = S.sub[unitId];
   const v = readInput(el);
-  if (v === null) return;
+  if (v === null || !sub) return;   // the page has already changed: the field sends its last "change" when it is removed
   sub.answers ??= {};
   sub.answers[el.dataset.ex] ??= {};
   if (sub.answers[el.dataset.ex][el.dataset.item] === v) return;
+  countAnswer(unitId, el.dataset.ex, el.dataset.item, sub.answers[el.dataset.ex][el.dataset.item], v);
   sub.answers[el.dataset.ex][el.dataset.item] = v;
   sub.dirty = true;
   writeLocal(unitId, sub.answers);
@@ -376,6 +395,7 @@ async function saveDraft(unitId, status = "draft") {
     sub.status = status;
     if (status === "submitted") sub.submittedAt = new Date();
     clearLocal(unitId);
+    saveActivity(status === "submitted");
     setSaveState("✓ Saved " + fmtTime(new Date()));
   } catch (e) {
     sub.dirty = true;
@@ -388,6 +408,7 @@ async function flushSave() {
   clearTimeout(saveTimer);
   const unitId = $("#content").dataset.unit;
   if (unitId && S.sub[unitId]?.dirty) await saveDraft(unitId).catch(() => {});
+  saveActivity(true);
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden) flushSave(); });
 window.addEventListener("pagehide", () => flushSave());

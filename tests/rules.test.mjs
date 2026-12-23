@@ -229,3 +229,36 @@ test('результаты контрольной видны только пос
   await assertSucceeds(getDoc(doc(as(A), 'testResults', `${KEY}__${A}`)));
 });
 
+
+// ---------- игра ----------
+const hero = (uid, extra = {}) => ({ uid, hero: 'elf-f', gear: {}, mount: '', bought: [], ranks: {}, portrait: 0, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...extra });
+const DAY = Math.floor(Date.now() / 86400000);
+test('персонаж: студент выбирает сам и один раз, преподаватель может разрешить новый выбор', async () => {
+  const ref = doc(as(A), 'heroes', A);
+  await assertFails(setDoc(doc(as(A), 'heroes', B), hero(B)));
+  await assertFails(setDoc(ref, hero(A, { hero: 'dragon' })));
+  await assertFails(setDoc(ref, hero(A, { xp: 9999 })));
+  await assertSucceeds(setDoc(ref, hero(A)));
+  await assertSucceeds(updateDoc(ref, { gear: { head: 0 }, ranks: { vocab: 1 }, updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(ref, { hero: 'elf-m', updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(ref, { hero: '', updatedAt: serverTimestamp() }));
+  await assertFails(deleteDoc(ref));
+  await assertFails(getDoc(doc(as(B), 'heroes', A)));
+  await assertSucceeds(updateDoc(doc(as(T), 'heroes', A), { hero: '' }));
+  await assertSucceeds(updateDoc(ref, { hero: 'elf-m', updatedAt: serverTimestamp() }));
+});
+test('награды пишет только преподаватель, студент видит свои', async () => {
+  await assertFails(setDoc(doc(as(A), 'heroAwards', A), { uid: A, speech: [] }));
+  await assertSucceeds(setDoc(doc(as(T), 'heroAwards', A), { uid: A, speech: [{ t: 'fluency', n: 2 }] }));
+  await assertSucceeds(getDoc(doc(as(A), 'heroAwards', A)));
+  await assertFails(getDoc(doc(as(B), 'heroAwards', A)));
+});
+test('активность: только за сегодня и только своя', async () => {
+  const ref = doc(as(A), 'activity', A), w = (days) => ({ uid: A, days, updatedAt: serverTimestamp() });
+  await assertFails(setDoc(ref, w({ [DAY - 5]: 3 })));
+  await assertSucceeds(setDoc(ref, w({ [DAY]: 1 }), { merge: true }));
+  await assertSucceeds(setDoc(ref, w({ [DAY]: 12 }), { merge: true }));
+  await assertFails(setDoc(ref, w({ [DAY - 9]: 12 }), { merge: true }));
+  await assertFails(setDoc(ref, w({ [DAY]: 9999 }), { merge: true }));
+  await assertFails(setDoc(doc(as(B), 'activity', A), w({ [DAY]: 5 }), { merge: true }));
+});
