@@ -4,20 +4,20 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, orderBy,
   writeBatch, arrayUnion, arrayRemove, serverTimestamp,
-} from "./fb.js?v=20261224d";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261224d";
+} from "./fb.js?v=20261224e";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261224e";
 import {
   esc, renderBlocks, renderExercise, exercisesOf, isAuto, gradeAuto, buildResult, keyText, norm,
   fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, KIND_LABEL, isTeacherChecked, gradeExercise, wireFlashcards, isManual,
   ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor, readInput, countWords,
   currentExercises, hasAnswers, talksOf, talkDone, shortDay,
-} from "./common.js?v=20261224d";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224d";
-import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, unitGrammar, grammarUsed, GRAMMAR, feedbackHTML, sleep } from "./writing.js?v=20261224d";
-import "./speaking.js?v=20261224d";
-import { metricsLine } from "./transcribe.js?v=20261224d";
-import { gameIndex } from "./game.js?v=20261224d";
-import { viewHeroes, heroHandlers, heroTalentClick, refreshHeroes, ensureGameIndex } from "./hero-teacher.js?v=20261224d";
+} from "./common.js?v=20261224e";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224e";
+import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, unitGrammar, grammarUsed, GRAMMAR, feedbackHTML, sleep } from "./writing.js?v=20261224e";
+import "./speaking.js?v=20261224e";
+import { metricsLine } from "./transcribe.js?v=20261224e";
+import { gameIndex } from "./game.js?v=20261224e";
+import { viewHeroes, heroHandlers, heroTalentClick, refreshHeroes, ensureGameIndex } from "./hero-teacher.js?v=20261224e";
 
 const $ = (s) => document.querySelector(s);
 const ls = {
@@ -232,7 +232,11 @@ function render(force = false) {
   $("#crumb").innerHTML = `<b>Teaching tools</b> &middot; ${tool.title}`;
   const views = { access: viewAccess, works: viewWorks, tests: viewTests, stats: viewStats, content: viewContent, groups: viewGroups, dates: viewDates,
     heroes: () => pageHead("Teaching tools", "Heroes", group() ? `Group ${esc(group().name)}` : "") + viewHeroes({ gid: T.gid, students: T.students, group: group(), units: T.units, render, selected: viewWho() }) };
-  $("#view").innerHTML = views[r.tool]();
+  const h = views[r.tool]();
+  // the tests page is refreshed every few seconds: nothing new, nothing redrawn (a recording may be playing)
+  if (!force && r.tool === "tests" && T.testsHtml === h && $("#test-keys")) return;
+  T.testsHtml = h;
+  $("#view").innerHTML = h;
 }
 
 const pageHead = (eyebrow, title, lead = "") =>
@@ -968,10 +972,17 @@ function splitUnit(u) {
   for (const t of u.tests || []) {
     if (!t.id || !/^[A-Za-z0-9_-]+$/.test(t.id) || tests[t.id]) throw new Error(`Unit ${u.id}: test with a missing or repeated id “${t.id}”`);
     if (!(Number(t.minutes) > 0)) throw new Error(`Test ${t.id}: set "minutes" (the time limit)`);
-    const seenT = new Set(), keysT = {};
-    const exercises = (t.exercises || []).map((b) => { const r = stripExercise(b, seenT, `${u.id}, test ${t.id}`); keysT[b.id] = r.keys; return r.ex; });
+    const seenT = new Set(), keysT = {}, notesT = [], exercises = [];
+    // besides exercises, a test may have texts, pictures and recordings; teaching notes (the script) stay with the keys
+    for (const b of t.exercises || []) {
+      if (b.type === "teacher-note") { notesT.push({ at: exercises.length, html: b.html }); continue; }
+      if (b.type && b.type !== "exercise") { exercises.push(b); continue; }
+      const r = stripExercise(b, seenT, `${u.id}, test ${t.id}`);
+      keysT[b.id] = r.keys;
+      exercises.push(r.ex);
+    }
     tests[t.id] = { unitId: u.id, testId: t.id, title: t.title || "Test", minutes: Number(t.minutes), rubric: t.rubric || "", exercises };
-    testKeys[t.id] = { title: t.title || "Test", minutes: Number(t.minutes), keys: keysT };
+    testKeys[t.id] = { title: t.title || "Test", minutes: Number(t.minutes), keys: keysT, notes: notesT };
   }
   if (!hasContent) return { meta, tests, keys: Object.keys(tests).length ? { exercises: {}, notes: {}, tests: testKeys } : null };
   const keys = {}, notes = {}, seen = new Set();
@@ -1182,7 +1193,7 @@ async function loadTests() {
   for (const u of T.units) {
     const k = await getDoc(doc(db, "answerKeys", u.id)).catch(() => null);
     for (const [tid, t] of Object.entries(k?.exists() ? k.data().tests || {} : {})) {
-      list.push({ key: `${u.id}--${tid}`, unitId: u.id, testId: tid, title: t.title, minutes: t.minutes, keys: t.keys || {} });
+      list.push({ key: `${u.id}--${tid}`, unitId: u.id, testId: tid, title: t.title, minutes: t.minutes, keys: t.keys || {}, notes: t.notes || [] });
     }
   }
   T.tests = list; T.testsLoaded = true; T.testsLoading = false;
@@ -1203,6 +1214,8 @@ function subscribeAttempts() {
   if (!T.testContent?.[T.testSel]) getDoc(doc(db, "testContent", T.testSel)).then((d) => { (T.testContent ??= {})[T.testSel] = d.data(); render(); });
 }
 setInterval(() => { if (route().tool === "tests" && T.testSel) render(); }, 5000);
+// the questions stay open when the table above them is refreshed
+document.addEventListener("toggle", (e) => { if (e.target.id === "test-keys") T.testKeys = e.target.open; }, true);
 
 function viewTests() {
   const g = group();
@@ -1251,7 +1264,7 @@ function testDetail(g) {
     let prelim = "";
     if (a && c) {
       let sc = 0, mx = 0;
-      for (const ex of c.exercises || []) { const gr = gradeExercise(ex, a.answers?.[ex.id], t.keys[ex.id]); if (isAuto(ex)) { sc += gr.score; mx += gr.max; } }
+      for (const ex of testExercises(c)) { const gr = gradeExercise(ex, a.answers?.[ex.id], t.keys[ex.id]); if (isAuto(ex)) { sc += gr.score; mx += gr.max; } }
       prelim = `${sc} / ${mx}`;
     }
     const answered = a ? Object.values(a.answers || {}).reduce((n, ex) => n + Object.values(ex).filter((v) => String(v).trim()).length, 0) : 0;
@@ -1259,17 +1272,29 @@ function testDetail(g) {
       <td class="num">${a ? answered : ""}</td><td class="num">${prelim}</td><td class="num">${r ? `<b>${r.score} / ${r.max}</b>` : ""}</td>
       <td>${a ? `<button class="btn small" data-act="test-reset" data-uid="${esc(st.uid)}">Allow a new attempt</button>` : ""}</td></tr>`;
   }).join("");
-  const preview = c ? renderBlocks(c.exercises || [], (ex) => ({ key: t.keys[ex.id] || {}, readOnly: true })) : `<p class="muted">Loading…</p>`;
+  const blocks = [...(c?.exercises || [])];
+  for (const note of [...t.notes].reverse()) blocks.splice(note.at, 0, { type: "teacher-note", html: note.html });
+  const preview = c ? renderBlocks(blocks, (ex) => ({ key: t.keys[ex.id] || {}, readOnly: true })) : `<p class="muted">Loading…</p>`;
   return `<div class="box"><h2 style="margin-top:0">${esc(t.title)} <span class="muted" style="font-size:16px">· ${t.minutes} minutes · group ${esc(g.name)}</span></h2>
     <p class="muted">The table updates live. “Score” is preliminary; students see it only after “Check &amp; show results”.</p>
     <table class="t"><tr><th>Student</th><th>Status</th><th>Started</th><th>Time</th><th>Answered</th><th>Score</th><th>Released</th><th></th></tr>
     ${rows || `<tr><td colspan="8" class="muted">There are no students in this group yet.</td></tr>`}</table>
-    <details><summary>Questions with keys</summary>${preview}</details></div>`;
+    <details id="test-keys" ${T.testKeys ? "open" : ""}><summary>Questions with keys</summary>${preview}</details></div>`;
 }
 
+const testExercises = (c) => (c?.exercises || []).filter((b) => b.type === "exercise");
+// recordings of the test that are not on the site yet
+async function missingAudio(key) {
+  const c = (await getDoc(doc(db, "testContent", key))).data();
+  const files = (c?.exercises || []).filter((b) => b.type === "audio").map((b) => b.src);
+  const ok = await Promise.all(files.map((f) => fetch(f, { method: "HEAD", cache: "no-store" }).then((r) => r.ok, () => true)));
+  return files.filter((_, i) => !ok[i]);
+}
 async function openTest(key) {
   const t = T.tests.find((x) => x.key === key);
   await guard(async () => {
+    const missing = await missingAudio(key);
+    if (missing.length && !confirm(`The recording for the listening part is not on the site yet: docs/${missing.join(", docs/")}.\nStudents will not be able to do that part. Open the test anyway?`)) return;
     if (!confirm(`Open “${t.title}” for the group now?\nEach student has ${t.minutes} minutes from the moment they click “Start the test”.`)) return;
     await updateDoc(doc(db, "groups", T.gid), {
       [`tests.${key}`]: { open: true, released: false, minutes: t.minutes, title: t.title, unitId: t.unitId, openedAt: serverTimestamp() },
@@ -1288,7 +1313,7 @@ async function releaseTest(key) {
     let batch = writeBatch(db), n = 0;
     for (const a of atts) {
       const items = {}; let score = 0, max = 0;
-      for (const ex of c.exercises || []) {
+      for (const ex of testExercises(c)) {
         if (!isAuto(ex)) continue;
         const gr = gradeExercise(ex, a.answers?.[ex.id], t.keys[ex.id]);
         if (!T.showCorrect) for (const it of Object.values(gr.items)) delete it.correct;

@@ -1,7 +1,7 @@
 // The rules of the game. No Firebase and no page here: the functions take the data and return the hero.
 // Experience is always calculated from checked work, so hiding a result or a new check corrects it.
 import { INDEX_V, SCHOOLS, TALENTS, RANKS, PASS, POINTS_PER_LEVEL, XP, levelCost, WEEKLY, STREAKS, RELICS, CHAPTER_RELICS,
-  ITEMS, ITEM, MOUNTS, PRICE, PORTRAIT_LEVELS, PLACES, PET_GROWS } from "./game-config.js?v=20261224d";
+  ITEMS, ITEM, MOUNTS, PRICE, PORTRAIT_LEVELS, PLACES, PET_GROWS } from "./game-config.js?v=20261224e";
 
 // ------------------------------------------------------------------ which talent an exercise develops
 // An exercise in course.json may say it itself: "skill": "vocab" | "grammar" | "reading" | "listening" | "writing"

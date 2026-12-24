@@ -4,18 +4,18 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, query, orderBy, getDocs,
   serverTimestamp,
-} from "./fb.js?v=20261224d";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261224d";
+} from "./fb.js?v=20261224e";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261224e";
 import {
   esc, renderBlocks, readInput, fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, isAuto,
   isTeacherChecked, wireFlashcards, countWords,
   currentExercises, hasAnswers, talkDone, shortDay, localISO,
   ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor,
-} from "./common.js?v=20261224d";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224d";
-import { feedbackHTML } from "./writing.js?v=20261224d";
-import "./speaking.js?v=20261224d";
-import { startHero, stopHero, syncHero, renderHeroNav, renderHeroChip, sectionIcon, sectionLine, renderHeroPage, heroInvite, wireHero, countAnswer, saveActivity } from "./hero.js?v=20261224d";
+} from "./common.js?v=20261224e";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224e";
+import { feedbackHTML } from "./writing.js?v=20261224e";
+import "./speaking.js?v=20261224e";
+import { startHero, stopHero, syncHero, renderHeroNav, renderHeroChip, sectionIcon, sectionLine, renderHeroPage, heroInvite, wireHero, countAnswer, saveActivity } from "./hero.js?v=20261224e";
 
 const $ = (s) => document.querySelector(s);
 // Student view for the teacher: index.html?as=<student uid>. The page shows what this student sees,
@@ -635,6 +635,8 @@ function renderTest(key) {
   const viewKey = `test/${key}/${readOnly}/${!!res}`;
   const active = document.activeElement;
   if (content.dataset.view === viewKey && active?.dataset?.item && content.contains(active)) { renderTestBar(key, readOnly, res); return; }
+  // the answers on the page are the student's own typing: it is not drawn again after a save, so a recording is not interrupted
+  if (!S.view && content.dataset.view === viewKey && content.dataset.test === key) { renderTestBar(key, readOnly, res); return; }
   content.dataset.view = viewKey;
   content.dataset.test = key;
   if (readOnly && a.status !== "submitted" && !timeUp) {}  // closed by the teacher
