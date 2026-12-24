@@ -61,12 +61,22 @@ assert.ok(Object.values(act.days)[0] > 40, "ответы дня посчитан
 await s.waitForTimeout(900);
 
 step("Проверка приносит опыт, уровень и находку");
-for (const ex of exs) {
+const checkOne = async (ex) => {
   await t.goto(`${BASE}/teacher.html#u1/grammar1`);
   const b = `[data-act="${ex.kind === "open" ? "check-writing" : "check-ex"}"][data-ex="${ex.id}"]`;
   await t.waitForSelector(b); await t.click(b);
   await t.waitForFunction(([id, open]) => { const g = JSON.parse(localStorage.getItem("mock:db"))["groups/ANNA"]; return ((open ? g.feedbackEx : g.releasedEx)?.u1 || []).includes(id); }, [ex.id, ex.kind === "open"]);
-}
+};
+await s.goto("about:blank"); await checkOne(exs[0]);
+await s.goto(`${BASE}/index.html#u1/grammar1`); await s.waitForSelector(".hero-toast");
+assert.match(await s.textContent(".hero-toast"), /\+\d+ XP\d+ more exercises to (Rune Craft|Time Weaver) I$/, "сообщение при входе"); await shot(s, "1b-award");
+step("Герой в шапке и таланты разделов");
+assert.match(await s.textContent("#hero-chip"), /Level 1/);
+assert.match(await s.textContent("#sec-talents"), /Rune Craft1 \/ 16 to Rune Craft I/);
+assert.equal(await s.getAttribute('#unit-nav a[href="#u1/grammar1"] .skill-ic', "title"), "Rune Craft: grammar");
+assert.equal(await s.getAttribute('#unit-nav a[href="#u1/speaking"] .skill-ic', "title"), "Silver Tongue: speaking");
+await s.click("#hero-chip"); await s.waitForSelector(".characterName");
+for (const ex of exs.slice(1)) await checkOne(ex);
 await s.waitForSelector(".hero-toast.big", { timeout: 5000 }); await shot(s, "2-level-up");
 assert.doesNotMatch(await s.textContent(".characterName"), /Level 1 /);
 await s.goto(`${BASE}/index.html#hero/treasury`); await s.waitForSelector("text=Hourglass");
@@ -124,6 +134,8 @@ for (const p of ["character", "talents", "quests", "shop", "mounts", "treasury",
   assert.ok(await s.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${p}: нет прокрутки вбок`);
   if (p === "character" || p === "talents") await shot(s, `m-${p}`);
 }
+await s.goto(`${BASE}/index.html#u1/vocabulary2`); await s.waitForSelector(".skill-chip");
+assert.ok(await s.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "раздел: нет прокрутки вбок"); await s.screenshot({ path: `${SHOTS}/m-section.png` });
 
 step("Новый выбор персонажа с разрешения преподавателя");
 await t.goto(`${BASE}/teacher.html#tools/heroes`); await t.waitForSelector('[data-act="hero-reset"]:not([disabled])'); await t.click('[data-act="hero-reset"]');

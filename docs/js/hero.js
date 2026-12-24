@@ -1,10 +1,10 @@
 // The hero of the student: live data, the page #hero/…, the card in the sidebar and the messages about new experience.
 // If the game rules are not published in Firebase yet, the hero stays hidden and the course works as before.
-import { db, doc, setDoc, updateDoc, onSnapshot, serverTimestamp } from "./fb.js?v=20261223e";
-import { esc, subId, friendlyError } from "./common.js?v=20261223e";
-import { computeHero, gameIndex, dayNo, talentState, priceOf, canBuy } from "./game.js?v=20261223e";
-import { TALENTS, HEROES, ITEM } from "./game-config.js?v=20261223e";
-import { heroPageHTML, heroMini, pickerHTML, HERO_TABS } from "./hero-view.js?v=20261223e";
+import { db, doc, setDoc, updateDoc, onSnapshot, serverTimestamp } from "./fb.js?v=20261224a";
+import { esc, subId, friendlyError } from "./common.js?v=20261224a";
+import { computeHero, gameIndex, dayNo, talentState, priceOf, canBuy, sectionSkills } from "./game.js?v=20261224a";
+import { TALENTS, HEROES, ITEM, ROMAN, METRIC_WORDS } from "./game-config.js?v=20261224a";
+import { heroPageHTML, heroMini, heroChip, skillIcon, skillLine, pickerHTML, HERO_TABS } from "./hero-view.js?v=20261224a";
 
 const H = { uid: null, view: false, on: false, hero: undefined, awards: null, activity: undefined, exr: {}, subs: {}, results: {}, tests: {}, unsub: {}, src: null, change: () => {}, waiting: new Set() };
 const ui = { slot: "", focus: "", shop: "head", picked: "" };
@@ -67,6 +67,23 @@ export function currentHero() {
 }
 
 // ------------------------------------------------------------------ sidebar and page
+const hasHero = () => heroReady() && !!H.hero?.hero;
+export function renderHeroChip(el) {
+  el.hidden = !hasHero();
+  if (!el.hidden) el.innerHTML = heroChip(currentHero());
+}
+const indexOf = (u) => u.game || (H.src().content[u.id] ? gameIndex(u, H.src().content[u.id]) : null);
+export function sectionIcon(u, s) {
+  const main = hasHero() && s.status !== "soon" ? sectionSkills(indexOf(u), s.id)[0] : null;
+  return main ? skillIcon(main[0]) : "";
+}
+// up to three talents that get at least a fifth of the tasks of the section
+export function sectionLine(u, secId) {
+  if (!hasHero()) return "";
+  const list = sectionSkills(indexOf(u), secId), all = list.reduce((n, [, k]) => n + k, 0);
+  const ids = list.filter(([, k], i) => !i || k * 5 >= all).slice(0, 3).map(([id]) => id);
+  return ids.length ? skillLine(currentHero(), ids) : "";
+}
 export function renderHeroNav(el, on) {
   el.hidden = !heroReady();
   if (el.hidden) return;
@@ -130,27 +147,43 @@ export function wireHero(root) {
 }
 
 // ------------------------------------------------------------------ messages: experience and levels
-function note(html, big = false) {
+function note(html, big = false, ms = big ? 9000 : 4500) {
   document.querySelector(".hero-toast")?.remove();
   const el = document.createElement("div");
   el.className = `hero-toast ${big ? "big" : ""}`; el.setAttribute("role", "status"); el.innerHTML = html;
   document.body.appendChild(el);
-  setTimeout(() => el.remove(), big ? 7000 : 4500);
+  setTimeout(() => el.remove(), ms);
 }
 let seenTimer = null;
+// the talent that has moved and is the closest to its next rank: "4 more exercises to Rune Craft II"
+function nextRank(h, old) {
+  if (!old) return "";
+  const list = TALENTS.filter((t) => (h.metrics[t.metric] || 0) > (old[t.metric] || 0)).map((t) => ({ t, s: talentState(h, t) })).filter(({ s }) => !s.full && s.parentOk);
+  const name = ({ t, s }) => `${esc(t.name)} ${ROMAN[s.rank + 1]}`;
+  const ready = list.find(({ t, s }) => s.can && (old[t.metric] || 0) < s.goal && s.value >= s.goal);
+  if (ready) return `${name(ready)} is open: you can learn it`;
+  const near = list.filter(({ s }) => !s.open).sort((a, b) => b.s.value / b.s.goal - a.s.value / a.s.goal)[0];
+  if (!near) return "";
+  const n = near.s.goal - near.s.value;
+  return `${n} more ${METRIC_WORDS[near.t.metric.split(":")[0]][n === 1 ? 0 : 1]} to ${name(near)}`;
+}
 // wait until all the documents have arrived: a half-loaded hero must not look like a change
 function watchProgress() {
   clearTimeout(seenTimer);
   seenTimer = setTimeout(() => {
+    if (document.hidden) return;      // the message waits until the student looks at the page
     if (H.view || !heroReady() || !H.hero?.hero || H.waiting.size || H.activity === undefined) return;
     const h = currentHero(), key = `hero:${H.uid}`;
     let old = null;
-    try { old = JSON.parse(localStorage.getItem(key)); localStorage.setItem(key, JSON.stringify({ xp: h.xp, level: h.level })); } catch { return; }
+    try { old = JSON.parse(localStorage.getItem(key)); localStorage.setItem(key, JSON.stringify({ xp: h.xp, level: h.level, metrics: h.metrics })); } catch { return; }
     if (!old) return;
-    if (h.level > old.level) note(`<b>Level ${h.level}!</b><span>+${h.xp - old.xp} XP · a talent point and new things in the shop</span><a href="#hero/talents">Open the talent tree</a>`, true);
-    else if (h.xp > old.xp) note(`<b>+${h.xp - old.xp} XP</b><span>${h.need - h.into} XP to level ${h.level + 1}</span>`);
+    const talent = nextRank(h, old.metrics);
+    if (h.level > old.level) note(`<b>Level ${h.level}!</b><span>+${h.xp - old.xp} XP · a talent point and new things in the shop</span>${talent ? `<span>${talent}</span>` : ""}<a href="#hero/talents">Open the talent tree</a>`, true);
+    else if (h.xp > old.xp) note(`<b>+${h.xp - old.xp} XP</b><span>${talent || `${h.need - h.into} XP to level ${h.level + 1}`}</span>`, false, 8000);
   }, 700);
 }
+
+document.addEventListener("visibilitychange", () => { if (!document.hidden && H.uid) watchProgress(); });
 
 // ------------------------------------------------------------------ activity: new answers per day
 const fresh = new Set();

@@ -4,18 +4,18 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, query, orderBy, getDocs,
   serverTimestamp,
-} from "./fb.js?v=20261223e";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261223e";
+} from "./fb.js?v=20261224a";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261224a";
 import {
   esc, renderBlocks, readInput, fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, isAuto,
   isTeacherChecked, wireFlashcards, countWords,
   currentExercises, hasAnswers, talkDone, shortDay, localISO,
   ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor,
-} from "./common.js?v=20261223e";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261223e";
-import { feedbackHTML } from "./writing.js?v=20261223e";
-import "./speaking.js?v=20261223e";
-import { startHero, stopHero, syncHero, renderHeroNav, renderHeroPage, heroInvite, wireHero, countAnswer, saveActivity } from "./hero.js?v=20261223e";
+} from "./common.js?v=20261224a";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224a";
+import { feedbackHTML } from "./writing.js?v=20261224a";
+import "./speaking.js?v=20261224a";
+import { startHero, stopHero, syncHero, renderHeroNav, renderHeroChip, sectionIcon, sectionLine, renderHeroPage, heroInvite, wireHero, countAnswer, saveActivity } from "./hero.js?v=20261224a";
 
 const $ = (s) => document.querySelector(s);
 // Student view for the teacher: index.html?as=<student uid>. The page shows what this student sees,
@@ -116,7 +116,7 @@ onAuthStateChanged(auth, async (user) => {
     syncHero(); renderNav(); renderMain();
   }));
   startHero(S.uid, () => ({ units: S.units, group: S.group, content: S.content }),
-    () => { renderNav(); if (!route().unit || route().unit === "hero") renderMain(); }, S.view);
+    () => { renderNav(); paintTalents(); if (!route().unit || route().unit === "hero") renderMain(); }, S.view);
 });
 
 // ------------------------------------------------------------------ the teacher looks at the page as a student
@@ -245,6 +245,7 @@ function renderNav() {
   $("#test-nav-wrap").hidden = !tests.length;
   const r = route();
   renderHeroNav($("#hero-nav"), r.unit === "hero");
+  renderHeroChip($("#hero-chip"));
   $("#test-nav").innerHTML = tests.map(([key, t]) => {
     const a = S.att[key];
     const note = t.released ? "Results available" : !t.open ? "Closed" : a?.status === "submitted" ? "Submitted" : a ? "In progress" : `${t.minutes} min · open now`;
@@ -262,9 +263,9 @@ function renderNav() {
       return { locked: false, note: st === "submitted" ? "Submitted" : (isWatch(u) && u.subtitle ? esc(u.subtitle) : "") };
   };
   renderUnitNav($("#unit-nav"), { units: S.units.filter((u) => !isWatch(u)), route: route(), num: unitNum,
-    empty: "The course units will appear here.", state: unitState });
+    empty: "The course units will appear here.", state: unitState, secIcon: sectionIcon });
   renderUnitNav($("#watch-nav"), { units: watch, route: route(), num: unitNum, state: unitState,
-    secNum: (u, k) => secCode(u, S.units, k), secVisible: (u, s) => secOpen(u, s.id) });
+    secNum: (u, k) => secCode(u, S.units, k), secVisible: (u, s) => secOpen(u, s.id), secIcon: sectionIcon });
 }
 
 // ------------------------------------------------------------------ main
@@ -345,7 +346,7 @@ function renderMain() {
     return;
   }
   const page = (answers) => `<header class="page-h"><div class="pe">${esc(unitLbl(unit))} &middot; ${secNo(unit, secIdx)}</div>
-      <h2>${esc(sec.title)}</h2>${meta.subtitle || sec.subtitle ? `<p class="pl">${esc(meta.subtitle || sec.subtitle)}</p>` : ""}</header>`
+      <h2>${esc(sec.title)}</h2>${meta.subtitle || sec.subtitle ? `<p class="pl">${esc(meta.subtitle || sec.subtitle)}</p>` : ""}<div id="sec-talents" data-unit="${esc(unit.id)}" data-sec="${esc(sec.id)}"></div></header>`
     + renderBlocks(sec.blocks, (ex) => {
       const exDone = relEx.includes(ex.id);   // the teacher has checked this exercise
       const fbOn = (S.group.feedbackEx?.[unit.id] || []).includes(ex.id);
@@ -376,7 +377,13 @@ function renderMain() {
   S.frame = frame;
   content.dataset.view = viewKey;
   content.dataset.unit = unit.id;
+  paintTalents();
   renderUnitBar(unit, sub, released, res);
+}
+// the talents of this section with their progress; painted apart from the page, so new experience never redraws the exercises
+function paintTalents() {
+  const el = $("#sec-talents"), u = el && S.units.find((x) => x.id === el.dataset.unit);
+  if (u) el.innerHTML = sectionLine(u, el.dataset.sec);
 }
 
 // Done under the questions for discussion: the date goes to the teacher's statistics

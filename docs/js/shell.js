@@ -1,6 +1,6 @@
 // Page shell shared by the student and teacher pages:
 // collapsible sidebar (desktop: slides away; mobile: drawer) and the unit accordion.
-import { esc } from "./common.js?v=20261223e";
+import { esc } from "./common.js?v=20261224a";
 
 const LS_KEY = "sbCollapsed";
 
@@ -30,7 +30,7 @@ let lastUnit = null;
  * state(u) -> { locked: bool, note: string, noteClass: string }
  * route:  { unit, section }
  */
-export function renderUnitNav(el, { units, state, route, hrefPrefix = "", empty = "", num: numOf = null, secNum = null, secVisible = null }) {
+export function renderUnitNav(el, { units, state, route, hrefPrefix = "", empty = "", num: numOf = null, secNum = null, secVisible = null, secIcon = null }) {
   if (route.unit !== lastUnit) { manual.clear(); lastUnit = route.unit; }
   if (!units.length) { el.innerHTML = `<div class="sb-empty">${empty}</div>`; return; }
   el.innerHTML = units.map((u, i) => {
@@ -44,7 +44,7 @@ export function renderUnitNav(el, { units, state, route, hrefPrefix = "", empty 
       if (secVisible && !secVisible(u, s)) return "";
       const on = current && (route.section || first?.id) === s.id;
       return `<a class="sb-item ${on ? "on" : ""}" href="#${hrefPrefix}${esc(u.id)}/${esc(s.id)}">
-        <span class="n">${secNum ? secNum(u, j + 1) : `${num}.${j + 1}`}</span><span class="t">${esc(s.title)}${s.status === "soon" ? `<span class="s">Coming soon</span>` : s.subtitle ? `<span class="s">${esc(s.subtitle)}</span>` : ""}</span></a>`;
+        <span class="n">${secNum ? secNum(u, j + 1) : `${num}.${j + 1}`}</span><span class="t">${esc(s.title)}${s.status === "soon" ? `<span class="s">Coming soon</span>` : s.subtitle ? `<span class="s">${esc(s.subtitle)}</span>` : ""}</span>${secIcon ? secIcon(u, s) : ""}</a>`;
     }).join("") : "";
     return `<div class="sb-unit ${open ? "open" : ""} ${st.locked ? "locked" : ""} ${current ? "current" : ""}">
       <button class="sb-uh" type="button" data-unit="${esc(u.id)}" data-can-open="${canOpen ? 1 : 0}">

@@ -46,6 +46,10 @@ export const SCHOOLS = [
 ];
 export const TALENTS = SCHOOLS.flatMap((s) => s.nodes.map((n, i) => ({ ...n, school: s.id, parent: i ? s.nodes[0].key : null, levels: TALENT_LEVELS[i ? "fork" : "root"] })));
 export const RANKS = 3;
+export const ROMAN = ["", "I", "II", "III"];
+// what is counted for a talent: one, many (for "4 more exercises to Rune Craft II")
+export const METRIC_WORDS = { ex: ["exercise", "exercises"], texts: ["text", "texts"], words: ["word", "words"], revisions: ["improved text", "improved texts"],
+  days: ["day", "days"], bestWeeks: ["week in a row", "weeks in a row"], chapters: ["chapter", "chapters"], talks: ["discussion", "discussions"], speech: ["speaking point", "speaking points"] };
 export const POINTS_PER_LEVEL = 1;
 
 // ------------------------------------------------------------------ experience

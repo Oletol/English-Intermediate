@@ -1,7 +1,7 @@
 // The rules of the game. No Firebase and no page here: the functions take the data and return the hero.
 // Experience is always calculated from checked work, so hiding a result or a new check corrects it.
 import { INDEX_V, SCHOOLS, TALENTS, RANKS, PASS, POINTS_PER_LEVEL, XP, levelCost, WEEKLY, STREAKS, RELICS, CHAPTER_RELICS,
-  ITEMS, ITEM, MOUNTS, PRICE, PORTRAIT_LEVELS } from "./game-config.js?v=20261223e";
+  ITEMS, ITEM, MOUNTS, PRICE, PORTRAIT_LEVELS } from "./game-config.js?v=20261224a";
 
 // ------------------------------------------------------------------ which talent an exercise develops
 // An exercise in course.json may say it itself: "skill": "vocab" | "grammar" | "reading" | "listening" | "writing"
@@ -42,6 +42,14 @@ export function gameIndex(unit, content) {
       ex[b.id] = { sec: s.id, s: c.s, b: c.b, n: (b.items || []).length, open: b.kind === "open", w: Number(b.minWords) || 0, ...(b.old ? { old: 1 } : {}) };
     }
   return { v: INDEX_V, ex };
+}
+
+// which talents a section develops, the main one first: [[schoolId, number of tasks], …]
+export function sectionSkills(index, secId) {
+  const n = {};
+  for (const e of Object.values(index?.ex || {}))
+    if (e.sec === secId && !e.old && (!e.talk || e.talk === true)) n[e.s] = (n[e.s] || 0) + 1;
+  return Object.entries(n).sort((a, b) => b[1] - a[1]);
 }
 
 // ------------------------------------------------------------------ days and weeks

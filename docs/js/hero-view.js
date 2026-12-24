@@ -1,7 +1,7 @@
 // How the hero, the equipment and the talent tree are drawn. Used by the student page and the Teacher's Edition.
-import { esc } from "./common.js?v=20261223e";
-import { HEROES, SCHOOLS, TALENTS, RANKS, PASS, XP, POINTS_PER_LEVEL, RELICS, SLOTS, TIERS, ITEMS, ITEM, SCENES, MOUNTS, PORTRAITS, PORTRAIT_LEVELS } from "./game-config.js?v=20261223e";
-import { talentState, priceOf, levelFor, canBuy } from "./game.js?v=20261223e";
+import { esc } from "./common.js?v=20261224a";
+import { HEROES, SCHOOLS, TALENTS, RANKS, ROMAN, PASS, XP, POINTS_PER_LEVEL, RELICS, SLOTS, TIERS, ITEMS, ITEM, SCENES, MOUNTS, PORTRAITS, PORTRAIT_LEVELS } from "./game-config.js?v=20261224a";
+import { talentState, priceOf, levelFor, canBuy } from "./game.js?v=20261224a";
 
 const IMG = "img/game/";
 const url = (n) => new URL(`${IMG}${n}.webp`, document.baseURI).href;
@@ -219,6 +219,21 @@ function portraitsPage(h) {
 export function heroPageHTML(h, tab, ui, name) {
   const page = { character: () => characterPage(h, name, ui.slot), talents: () => talentsPage(h, ui.focus), quests: () => questsPage(h), shop: () => shopPage(h, ui.shop), mounts: () => mountsPage(h), treasury: () => treasuryPage(h), portraits: () => portraitsPage(h) }[tab];
   return `<div class="hero-app"><nav class="htabs" aria-label="My Hero">${Object.entries(HERO_TABS).map(([k, n]) => `<a class="${k === tab ? "on" : ""}" href="#hero/${k}" ${k === tab ? `aria-current="page"` : ""}>${n}${k === "talents" && h.points ? `<b class="dot">${h.points}</b>` : ""}</a>`).join("")}</nav>${page()}</div>`;
+}
+// the chip in the top bar: always in sight while the student works
+export function heroChip(h) {
+  return `<span class="chip-face">${portrait(h.hero, h.portrait)}</span><span><b>Level ${h.level}</b>${bar(h.into, h.need, `Experience: ${h.into} of ${h.need}`)}</span>${h.points ? `<i class="chip-dot" title="${plural(h.points, "free talent point")}"></i>` : ""}`;
+}
+// the talent of a section: an icon in the menu, a line with the progress under the title of the page
+export function skillIcon(id) {
+  const s = SCHOOLS.find((x) => x.id === id);
+  return `<span class="skill-ic" title="${esc(s.name)}: ${esc(s.skill.toLowerCase())}">${sprite(s.icon)}</span>`;
+}
+export function skillLine(h, ids) {
+  return ids.map((id) => {
+    const t = TALENTS.find((x) => x.key === SCHOOLS.find((s) => s.id === id).nodes[0].key), s = talentState(h, t), next = `${t.name} ${ROMAN[s.rank + 1]}`;
+    return `<a class="skill-chip" href="#hero/talents" title="${esc(t.what)}">${skillIcon(id)}<span><b>${esc(t.name)}</b><small>${s.full ? "mastered" : s.can ? `${next} is open: learn it` : s.open ? `${next} is open` : `${s.value} / ${s.goal} to ${next}`}</small></span></a>`;
+  }).join("");
 }
 // the small card in the sidebar
 export function heroMini(h, on) {

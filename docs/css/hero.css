@@ -190,3 +190,23 @@ button.socket:hover{background:#20364a;box-shadow:0 0 10px var(--shine)}
 .ex-dates .row{gap:8px;margin:0}
 .ex-dates input,.page-dates input{font:inherit;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
 .day h3{margin-top:0}.day ul{margin:4px 0 10px}
+
+/* the hero in the top bar */
+#hero-chip:not([hidden]){position:relative;display:flex;align-items:center;gap:9px;padding:3px 13px 3px 4px;border-radius:999px;text-decoration:none;background:linear-gradient(140deg,#1b3560,#0a1730);border:1px solid #aa8b52}
+#hero-chip:hover,#hero-chip:focus-visible{border-color:#ffe098;box-shadow:0 0 0 3px #e7ae4c33}
+.chip-face{flex:none;width:38px;height:38px;border-radius:50%;overflow:hidden;border:1px solid #f6cb7499}
+.chip-face .hero-face{width:56px;margin:0 0 0 -10px;border-radius:0}
+#hero-chip b{display:block;font:500 13.5px/1.2 var(--serif);color:#ffe8b7;white-space:nowrap}
+#hero-chip .hbar{width:84px;height:5px;margin:3px 0 0}
+.chip-dot{position:absolute;right:2px;top:-1px;width:10px;height:10px;border-radius:50%;background:#ffd57c;border:2px solid #0a1730}
+/* the talent of a section */
+.skill-ic{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#0a1730;border:1px solid #aa8b5299}
+.skill-ic .piece{width:min(18px,18px * var(--aspect));height:auto;aspect-ratio:var(--aspect)}
+.sb-item .t{flex:1;min-width:0}
+#sec-talents:not(:empty){display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.skill-chip{display:flex;align-items:center;gap:9px;padding:5px 14px 5px 6px;border-radius:12px;text-decoration:none;background:linear-gradient(140deg,#152c4e,#0a1730);border:1px solid #aa8b5299;color:#c0ccdf}
+.skill-chip:hover{border-color:#ffe098}
+.skill-chip .skill-ic{width:32px;height:32px;border:0;background:none}.skill-chip .piece{width:min(28px,28px * var(--aspect))}
+.skill-chip b{display:block;font:500 14px/1.25 var(--serif);color:#ffe8b7}.skill-chip small{display:block;font-size:12px}
+@media(max-width:560px){#hero-chip .hbar{width:56px}}
+@media print{#hero-chip,#sec-talents{display:none!important}}
