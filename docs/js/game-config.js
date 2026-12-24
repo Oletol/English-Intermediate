@@ -5,9 +5,22 @@
 // rebuilds the exercise index of every unit by itself.
 export const INDEX_V = 3;
 
+// 15 portraits on each sheet, from left to right and from top to bottom; PORTRAIT_LEVELS below says when they open
+const FOREST = ["Wanderer", "Herbalist", "Keeper", "Messenger", "Pathfinder", "Alchemist", "Enchanter", "Stargazer",
+  "Cartographer", "Navigator", "Knight", "Dragon tamer", "Frost mage", "Forest guardian", "Sovereign"];
+const ACADEMY = ["First-year", "Library night", "Lecture", "Café notes", "Pen friend", "Debate", "Drama club", "Exchange year",
+  "Field research", "Deadline", "Exam day", "Conference speaker", "Thesis defence", "Graduation", "Head of the Academy"];
+
+// A new hero also needs a line in firestore.rules (validHero) and in FIT (hero-view.js)
 export const HEROES = {
-  "elf-f": { title: "Elven Scholar", img: "hero-f", portraits: "portraits-f", about: "Reads the old scrolls and never leaves a word unlearned." },
-  "elf-m": { title: "Elven Ranger", img: "hero-m", portraits: "portraits-m", about: "Follows every trail in the text and always finds the way back." },
+  "elf-f": { title: "Elven Scholar", img: "hero-f", portraits: "portraits-f", names: FOREST, about: "Reads the old scrolls and never leaves a word unlearned." },
+  "elf-m": { title: "Elven Ranger", img: "hero-m", portraits: "portraits-m", names: FOREST, about: "Follows every trail in the text and always finds the way back." },
+  "mage-f": { title: "Mage Lexicographer", img: "hero-mage-f", portraits: "portraits-mage-f", names: ACADEMY, about: "Knows where every word was born and which spell it still carries." },
+  "mage-m": { title: "Mage Rune Professor", img: "hero-mage-m", portraits: "portraits-mage-m", names: ACADEMY, about: "Reads a sentence like a star map and finds the rule behind it." },
+  "dragonkin-f": { title: "Dragonkin Debater", img: "hero-dragonkin-f", portraits: "portraits-dragonkin-f", names: ACADEMY, about: "Has an answer for everything, and most of the answers are good." },
+  "dragonkin-m": { title: "Dragonkin Chronicler", img: "hero-dragonkin-m", portraits: "portraits-dragonkin-m", names: ACADEMY, about: "Writes down every story, so that nothing is lost or forgotten." },
+  "foxfolk-f": { title: "Foxfolk Field Linguist", img: "hero-foxfolk-f", portraits: "portraits-foxfolk-f", names: ACADEMY, about: "Collects living words on the road and never travels without a notebook." },
+  "foxfolk-m": { title: "Foxfolk Interpreter", img: "hero-foxfolk-m", portraits: "portraits-foxfolk-m", names: ACADEMY, about: "Slips from one language into another and is at home in both." },
 };
 
 // ------------------------------------------------------------------ talents
@@ -18,31 +31,32 @@ export const HEROES = {
 // xp / gold: which activity gets a bonus (rate per rank).
 export const TALENT_LEVELS = { root: [3, 8, 15], fork: [6, 12, 19] };
 export const PASS = .6;
+// icon: the place in talents.webp, 3 in a row; one row for each school
 export const SCHOOLS = [
-  { id: "vocab", name: "Word Hoard", skill: "Vocabulary", icon: 28, color: "#75c6ff", nodes: [
-    { key: "vocab", name: "Word Hoard", icon: 28, what: "Completed vocabulary exercises", metric: "ex:vocab", goals: [20, 75, 190], xp: "vocab", rate: .05 },
-    { key: "phrases", name: "Phrase Hunter", icon: 51, what: "Completed exercises with phrases and phrasal verbs", metric: "ex:vocab.phrases", goals: [25, 65, 150], xp: "vocab.phrases", rate: .1 },
-    { key: "forms", name: "Wordsmith", icon: 45, what: "Completed exercises on word formation, synonyms and opposites", metric: "ex:vocab.forms", goals: [12, 35, 80], gold: "vocab", rate: .1 }] },
-  { id: "grammar", name: "Rune Craft", skill: "Grammar", icon: 46, color: "#ffb86b", nodes: [
-    { key: "grammar", name: "Rune Craft", icon: 46, what: "Completed grammar exercises", metric: "ex:grammar", goals: [16, 55, 140], xp: "grammar", rate: .05 },
-    { key: "tenses", name: "Time Weaver", icon: 26, what: "Completed exercises on tenses", metric: "ex:grammar.tenses", goals: [14, 38, 90], xp: "grammar.tenses", rate: .1 },
-    { key: "patterns", name: "Pattern Keeper", icon: 31, what: "Completed exercises on other structures", metric: "ex:grammar.patterns", goals: [14, 38, 90], gold: "grammar", rate: .1 }] },
-  { id: "reading", name: "Between the Lines", skill: "Reading and stories", icon: 24, color: "#7fe0c3", nodes: [
-    { key: "reading", name: "Between the Lines", icon: 24, what: "Completed exercises on texts, recordings and stories", metric: "ex:reading", goals: [14, 45, 120], xp: "reading", rate: .05 },
-    { key: "detail", name: "Truth Seeker", icon: 27, what: "Completed exercises on texts", metric: "ex:reading.detail", goals: [10, 30, 75], xp: "reading.detail", rate: .1 },
-    { key: "story", name: "Story Tracker", icon: 29, what: "Completed exercises on films, episodes and recordings", metric: "ex:reading.story", goals: [14, 38, 90], gold: "reading", rate: .1 }] },
-  { id: "writing", name: "Golden Quill", skill: "Writing", icon: 25, color: "#de92ff", nodes: [
-    { key: "writing", name: "Golden Quill", icon: 25, what: "Texts checked by your teacher", metric: "texts", goals: [4, 13, 32], xp: "writing", rate: .05 },
-    { key: "bard", name: "Bard", icon: 40, what: "Words in your checked texts", metric: "words", goals: [1200, 3500, 8000], gold: "writing", rate: .15 },
-    { key: "polish", name: "Master Editor", icon: 50, what: "Texts improved after feedback", metric: "revisions", goals: [4, 10, 22], xp: "writing", rate: .1 }] },
-  { id: "flame", name: "Steady Flame", skill: "Consistency", icon: 59, color: "#ffd383", nodes: [
-    { key: "flame", name: "Steady Flame", icon: 59, what: "Days when you worked on the course", metric: "days", goals: [10, 38, 95], xp: "flame", rate: .05 },
-    { key: "weeks", name: "Unbroken Path", icon: 54, what: "Weeks in a row with at least one day of work", metric: "bestWeeks", goals: [6, 14, 28], gold: "flame", rate: .15 },
-    { key: "chapters", name: "Last Page", icon: 21, what: "Completed chapters", metric: "chapters", goals: [5, 14, 32], xp: "chapter", rate: .1 }] },
-  { id: "speech", name: "Silver Tongue", skill: "Speaking", icon: 49, color: "#ff9db4", nodes: [
-    { key: "speech", name: "Silver Tongue", icon: 49, what: "Finished discussions and speaking tasks", metric: "talks", goals: [60, 200, 450], xp: "speech", rate: .05 },
-    { key: "fluency", name: "Free River", icon: 55, what: "Points for fluency from your teacher", metric: "speech:fluency", goals: [14, 40, 95], xp: "speech.fluency", rate: .1 },
-    { key: "accuracy", name: "Clear Voice", icon: 57, what: "Points for accuracy and pronunciation from your teacher", metric: "speech:accuracy", goals: [14, 40, 95], gold: "speech", rate: .15 }] },
+  { id: "vocab", name: "Word Hoard", skill: "Vocabulary", icon: 0, color: "#75c6ff", nodes: [
+    { key: "vocab", name: "Word Hoard", icon: 0, what: "Completed vocabulary exercises", metric: "ex:vocab", goals: [20, 75, 190], xp: "vocab", rate: .05 },
+    { key: "phrases", name: "Phrase Hunter", icon: 1, what: "Completed exercises with phrases and phrasal verbs", metric: "ex:vocab.phrases", goals: [25, 65, 150], xp: "vocab.phrases", rate: .1 },
+    { key: "forms", name: "Wordsmith", icon: 2, what: "Completed exercises on word formation, synonyms and opposites", metric: "ex:vocab.forms", goals: [12, 35, 80], gold: "vocab", rate: .1 }] },
+  { id: "grammar", name: "Rune Craft", skill: "Grammar", icon: 3, color: "#ffb86b", nodes: [
+    { key: "grammar", name: "Rune Craft", icon: 3, what: "Completed grammar exercises", metric: "ex:grammar", goals: [16, 55, 140], xp: "grammar", rate: .05 },
+    { key: "tenses", name: "Time Weaver", icon: 4, what: "Completed exercises on tenses", metric: "ex:grammar.tenses", goals: [14, 38, 90], xp: "grammar.tenses", rate: .1 },
+    { key: "patterns", name: "Pattern Keeper", icon: 5, what: "Completed exercises on other structures", metric: "ex:grammar.patterns", goals: [14, 38, 90], gold: "grammar", rate: .1 }] },
+  { id: "reading", name: "Between the Lines", skill: "Reading and stories", icon: 6, color: "#7fe0c3", nodes: [
+    { key: "reading", name: "Between the Lines", icon: 6, what: "Completed exercises on texts, recordings and stories", metric: "ex:reading", goals: [14, 45, 120], xp: "reading", rate: .05 },
+    { key: "detail", name: "Truth Seeker", icon: 7, what: "Completed exercises on texts", metric: "ex:reading.detail", goals: [10, 30, 75], xp: "reading.detail", rate: .1 },
+    { key: "story", name: "Story Tracker", icon: 8, what: "Completed exercises on films, episodes and recordings", metric: "ex:reading.story", goals: [14, 38, 90], gold: "reading", rate: .1 }] },
+  { id: "writing", name: "Golden Quill", skill: "Writing", icon: 9, color: "#de92ff", nodes: [
+    { key: "writing", name: "Golden Quill", icon: 9, what: "Texts checked by your teacher", metric: "texts", goals: [4, 13, 32], xp: "writing", rate: .05 },
+    { key: "bard", name: "Bard", icon: 10, what: "Words in your checked texts", metric: "words", goals: [1200, 3500, 8000], gold: "writing", rate: .15 },
+    { key: "polish", name: "Master Editor", icon: 11, what: "Texts improved after feedback", metric: "revisions", goals: [4, 10, 22], xp: "writing", rate: .1 }] },
+  { id: "flame", name: "Steady Flame", skill: "Consistency", icon: 12, color: "#ffd383", nodes: [
+    { key: "flame", name: "Steady Flame", icon: 12, what: "Days when you worked on the course", metric: "days", goals: [10, 38, 95], xp: "flame", rate: .05 },
+    { key: "weeks", name: "Unbroken Path", icon: 13, what: "Weeks in a row with at least one day of work", metric: "bestWeeks", goals: [6, 14, 28], gold: "flame", rate: .15 },
+    { key: "chapters", name: "Last Page", icon: 14, what: "Completed chapters", metric: "chapters", goals: [5, 14, 32], xp: "chapter", rate: .1 }] },
+  { id: "speech", name: "Silver Tongue", skill: "Speaking", icon: 15, color: "#ff9db4", nodes: [
+    { key: "speech", name: "Silver Tongue", icon: 15, what: "Finished discussions and speaking tasks", metric: "talks", goals: [60, 200, 450], xp: "speech", rate: .05 },
+    { key: "fluency", name: "Free River", icon: 16, what: "Points for fluency from your teacher", metric: "speech:fluency", goals: [14, 40, 95], xp: "speech.fluency", rate: .1 },
+    { key: "accuracy", name: "Clear Voice", icon: 17, what: "Points for accuracy and pronunciation from your teacher", metric: "speech:accuracy", goals: [14, 40, 95], gold: "speech", rate: .15 }] },
 ];
 export const TALENTS = SCHOOLS.flatMap((s) => s.nodes.map((n, i) => ({ ...n, school: s.id, parent: i ? s.nodes[0].key : null, levels: TALENT_LEVELS[i ? "fork" : "root"] })));
 export const RANKS = 3;
@@ -117,29 +131,51 @@ const armor = { head: ["Circlet", 0, 9, [2, 5, 11, 18]], shoulders: ["Pauldrons"
   arms: ["Bracers", 2, 11, [3, 6, 12, 19]], boots: ["Boots", 6, 15, [2, 5, 11, 18]], cape: ["Cloak", 4, 13, [4, 8, 14, 21]],
   belt: ["Belt", 3, 12, [2, 5, 10, 18]], ring: ["Ring", 7, 7, [5, 8, 15, 22]] };
 for (const [slot, [label, gold, silver, levels]] of Object.entries(armor))
-  SETS.forEach((set, j) => item(slot, j, `${set} ${label.toLowerCase()}`, levels[j], j === 1 || j === 2 ? silver : gold,
-    slot === "ring" ? [0, 120, 190, -72][j] : [0, 0, 55, -38][j]));
+  // the last two sets have their own sheets: armour-amethyst.webp and armour-ember.webp
+  SETS.forEach((set, j) => item(slot, j, `${set} ${label.toLowerCase()}`, levels[j], [gold, silver, "amethyst", "ember"][j], slot === "ring" && j === 1 ? 120 : 0));
 item("tome", 0, "Emerald tome", 6, 6, 0, "reading");
 item("tome", 1, "Ruby diary", 9, 18, 0, "writing");
 // pets sit next to the hero; the number is the cell in pets.webp
 ["Owlet", "Fox kit", "Raven chick", "Lynx kitten", "Eaglet", "Baby phoenix"].forEach((n, j) => item("friend", j, n, [4, 7, 10, 13, 17, 21][j], j));
-// scenes: a picture and a colour shift
-export const SCENES = [["glade", 0], ["gallery", 0], ["stars", 0], ["vale", 0], ["study", 30], ["glade", 295], ["vale", 150], ["stars", 55], ["glade", 65], ["vale", 250]];
+// A pet grows up when the hero is PET_GROWS levels above the level of the pet: its adult name and picture
+export const PET_GROWS = 5;
+export const GROWN = [["Owl", 17], ["Fox", 18], ["Raven", 33], ["Lynx", 35], ["Eagle", 37], ["Phoenix", 19]];
+// locations: the picture; the small ones are in scenes.webp in the same order (5 in a row)
+export const SCENES = ["scene-forest", "gallery", "scene-night-sky", "scene-dawn-valley", "scene-study", "scene-golden-wood", "scene-waterfall", "scene-observatory", "scene-northern-woods", "scene-eternal-dawn"];
 ["Forest", "Moonlit library", "Night sky", "Dawn valley", "Study", "Golden wood", "Waterfall", "Observatory", "Northern woods", "Eternal dawn"]
   .forEach((n, j) => item("scene", j, n, [1, 1, 3, 4, 6, 8, 11, 13, 16, 20][j], j));
 export const ITEM = Object.fromEntries(ITEMS.map((o) => [o.key, o]));
 
-// Mounts: bought like other things, or won for completed episodes and films in Watch & Talk. cell in mounts.webp
+// Mounts: bought like other things, or won for completed episodes and films in Watch & Talk.
+// sheet and cell: the picture (mounts.webp or mounts2.webp, six animals on each)
 export const MOUNTS = [
-  { key: "mount:wolf", name: "Wolf", cell: 1, level: 5, episodes: 3 },
-  { key: "mount:stag", name: "Stag", cell: 3, level: 8, episodes: 6 },
-  { key: "mount:unicorn", name: "Unicorn", cell: 2, level: 11, episodes: 10 },
-  { key: "mount:panther", name: "Panther", cell: 4, level: 14, episodes: 15 },
-  { key: "mount:pegasus", name: "Pegasus", cell: 5, level: 18, episodes: 21 },
-  { key: "mount:dragon", name: "Dragon", cell: 0, level: 23, episodes: 28 },
+  { key: "mount:wolf", name: "Wolf", sheet: "mounts", cell: 1, level: 5, episodes: 3 },
+  { key: "mount:bear", name: "War bear", sheet: "mounts2", cell: 3, level: 7, episodes: 5 },
+  { key: "mount:stag", name: "Stag", sheet: "mounts", cell: 3, level: 8, episodes: 6 },
+  { key: "mount:leopard", name: "Snow leopard", sheet: "mounts2", cell: 1, level: 10, episodes: 8 },
+  { key: "mount:unicorn", name: "Unicorn", sheet: "mounts", cell: 2, level: 11, episodes: 10 },
+  { key: "mount:griffin", name: "Griffin", sheet: "mounts2", cell: 0, level: 13, episodes: 13 },
+  { key: "mount:panther", name: "Panther", sheet: "mounts", cell: 4, level: 14, episodes: 15 },
+  { key: "mount:qilin", name: "Qilin", sheet: "mounts2", cell: 2, level: 16, episodes: 18 },
+  { key: "mount:pegasus", name: "Pegasus", sheet: "mounts", cell: 5, level: 18, episodes: 21 },
+  { key: "mount:violet", name: "Violet dragon", sheet: "mounts2", cell: 4, level: 21, episodes: 25 },
+  { key: "mount:dragon", name: "Dragon", sheet: "mounts", cell: 0, level: 23, episodes: 28 },
+  { key: "mount:phoenix", name: "Phoenix", sheet: "mounts2", cell: 5, level: 25, episodes: 32 },
 ];
 
-// 15 portraits on each sheet: name and the level that opens it
-export const PORTRAITS = ["Wanderer", "Herbalist", "Keeper", "Messenger", "Pathfinder", "Alchemist", "Enchanter", "Stargazer",
-  "Cartographer", "Navigator", "Knight", "Dragon tamer", "Frost mage", "Forest guardian", "Sovereign"];
+// the level that opens each of the 15 portraits; the names are in HEROES
 export const PORTRAIT_LEVELS = [1, 2, 3, 4, 5, 6, 8, 9, 10, 12, 14, 16, 18, 20, 23];
+
+// ------------------------------------------------------------------ the journey
+// The places on map.webp, one for each unit of the book in its order: name, x and y of the clearing in % of the picture
+export const PLACES = [["The shared house", 15, 87.7], ["Market town", 38.2, 86.7], ["Forest camp", 61.3, 86.6], ["Harbour", 84.4, 86],
+  ["Theatre", 85.2, 55.4], ["Stone bridge", 62.7, 55.6], ["Mountain village", 37.7, 55.7], ["Lighthouse", 15.1, 56],
+  ["Printing house", 16.7, 30.3], ["Observatory", 38.5, 28.1], ["Cliff library", 60.7, 26.9], ["The Great Academy", 85.4, 25.1]];
+// The guardian of a unit meets the student at the unit test. A new guardian: a line here and a picture guardian-<unit>.webp
+export const GUARDIANS = {
+  u1: { name: "Keeper of the Shared House", img: "guardian-u1",
+    wait: "“Many people live under my roof. Learn to live together, then come to me with your answers.”",
+    open: "“You are here at last. My door is open, and so are my questions.”",
+    lost: "“Not yet. Read your answers again: every mistake here is a key to the next door.”",
+    won: "“You have earned your key. This house is yours now, too.”" },
+};

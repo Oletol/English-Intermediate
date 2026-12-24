@@ -25,7 +25,7 @@
 
 /* choice */
 .picker{text-align:center}.picker p{max-width:56ch;margin-inline:auto}
-.pick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:680px;margin:18px auto 22px}
+.pick-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;max-width:1100px;margin:18px auto 22px}
 .pick{font:inherit;color:var(--hi);display:flex;flex-direction:column;align-items:center;gap:7px;padding:0 0 16px;border-radius:17px;border:1px solid #92744a80;background:#0b172a;cursor:pointer;overflow:hidden}
 .pick strong{font:500 19px var(--serif);color:#ffe8b7}.pick small{padding:0 14px}
 .pick.on{border-color:#f6cb74;box-shadow:0 0 0 2px #f6cb74,0 0 22px #e7ae4c55}
@@ -49,10 +49,13 @@
 .leftRack{left:4%}.rightRack{right:4%}
 .doll{position:absolute;z-index:2;left:50%;bottom:4%;height:83%;aspect-ratio:2/3;transform:translateX(-50%);filter:drop-shadow(0 6px 5px #040810a6);pointer-events:none}
 .doll::before{content:"";position:absolute;bottom:-1%;left:12%;width:84%;height:6%;background:radial-gradient(ellipse,#040511cb,transparent 68%)}
-.baseElf,.part,.shaft{position:absolute;display:block}
+.baseElf,.part,.shaft,.grip{position:absolute;display:block}.grip{inset:0}
 .baseElf{inset:0;background:var(--rig) center/100% 100% no-repeat}
 .piece{display:block;width:100%;height:100%;background-repeat:no-repeat;pointer-events:none}
-.piece.place{background-size:cover;background-position:center;border-radius:8px}
+.piece.place{background:url(../img/game/scenes.webp) 0 0/500% 200%;border-radius:8px;--aspect:1.5}
+/* round pictures of talents and rewards; the number of the level is written on the shield */
+.medal{display:grid;place-items:center;--aspect:1;font:600 20px/1 var(--serif);font-style:normal;color:#fff5e0;text-shadow:0 1px 3px #001a}
+.coin{display:inline-block;width:1.25em;height:1.25em;margin-right:.3em;vertical-align:-.25em;background:url(../img/game/coin.webp) center/100%}
 .piece.relic{background-size:1000% 500%;--aspect:1}
 .part{filter:drop-shadow(0 2px 1px #0e0e1e7a)}
 .part.familiar .piece{height:auto;aspect-ratio:var(--aspect);position:absolute;bottom:0;animation:breathe 5s ease-in-out infinite;transform-origin:55% 100%}
@@ -86,9 +89,37 @@
 .shaft{left:15.65%;top:19%;height:78%;width:2.1%;background:linear-gradient(90deg,#341c0f,#7d4521,#f3cb7c,#986137,#341b0a);border-radius:8px;box-shadow:0 0 2px #321804}
 .shaft.walkingStick{top:15.5%;height:81%;left:15.6%;width:2.35%;background:linear-gradient(90deg,#28160e,#6b4026 25%,#ae7f4e 48%,#744527 70%,#311d14);box-shadow:0 1px 3px #000b;border-radius:48% 45% 3px 3px}
 .walkingStick:before{content:'';position:absolute;inset:1.6% -12% auto;height:1.2%;background:linear-gradient(90deg,#5b391c,#c69c58,#55351e);border-radius:3px}
-/* the elf's own cuirass and wider shoulders */
+/* the men have their own cuirass; the elf's boots */
 .elf-m .baseElf.fittedFeet{clip-path:polygon(0 0,100% 0,100% 74.5%,0 74.5%)}
-.elf-m .layer-chest .piece,.elf-m .layer-chest.moonRim .piece{clip-path:none}
+:is(.elf-m,.mage-m,.dragonkin-m,.foxfolk-m) .layer-chest .piece,:is(.elf-m,.mage-m,.dragonkin-m,.foxfolk-m) .layer-chest.moonRim .piece{clip-path:none}
+/* the new heroes: where the boots begin, the hand over the book, the quill and the staff */
+.mage-f .baseElf.fittedFeet{clip-path:polygon(0 0,100% 0,100% 74%,0 74%)}
+.mage-f .overBook{clip-path:polygon(71% 43%,83% 43%,83% 53%,71% 53%)}
+.mage-f .quillGrip{transform:translate(150%,-415%)}
+.mage-f .shaft{height:85%}.mage-f .shaft.walkingStick{height:88%}
+.mage-m .baseElf.fittedFeet{clip-path:polygon(0 0,100% 0,100% 70.9%,0 70.9%)}
+.mage-m .overBook{clip-path:polygon(75% 42%,88% 42%,88% 51.5%,75% 51.5%)}
+.mage-m .quillGrip{transform:translate(0%,221%)}
+.mage-m .shaft{height:74.1%}.mage-m .shaft.walkingStick{height:77.1%}
+.dragonkin-f .baseElf.fittedFeet{clip-path:polygon(0 0,100% 0,100% 71.4%,0 71.4%)}
+.dragonkin-f .overBook{clip-path:polygon(75% 42%,88% 42%,88% 51.5%,75% 51.5%)}
+.dragonkin-f .quillGrip{transform:translate(-46%,257%)}
+.dragonkin-f .shaft{height:73.5%}.dragonkin-f .shaft.walkingStick{height:76.5%}
+.dragonkin-m .baseElf.fittedFeet{clip-path:polygon(0 0,100% 0,100% 72%,0 72%)}
+.dragonkin-m .overBook{clip-path:polygon(73% 48%,83% 48%,83% 57.5%,73% 57.5%)}
+.dragonkin-m .quillGrip{transform:translate(-52%,314%)}
+.dragonkin-m .shaft{height:72.5%}.dragonkin-m .shaft.walkingStick{height:75.5%}
+.foxfolk-f .baseElf.fittedFeet{clip-path:polygon(0 0,100% 0,100% 74.1%,0 74.1%)}
+.foxfolk-f .overBook{clip-path:polygon(74% 40.5%,86% 40.5%,86% 49%,74% 49%)}
+.foxfolk-f .quillGrip{transform:translate(65%,236%)}
+.foxfolk-f .shaft{height:73.9%}.foxfolk-f .shaft.walkingStick{height:76.9%}
+.foxfolk-m .baseElf.fittedFeet{clip-path:polygon(0 0,100% 0,100% 75.2%,0 75.2%)}
+.foxfolk-m .overBook{clip-path:polygon(76% 36%,90% 36%,90% 42%,76% 42%)}
+.foxfolk-m .quillGrip{transform:translate(20%,414%)}
+.foxfolk-m .shaft{height:70.8%}.foxfolk-m .shaft.walkingStick{height:73.8%}
+:is(.mage-f,.mage-m,.dragonkin-f,.dragonkin-m,.foxfolk-f,.foxfolk-m) .layer-head .piece{clip-path:none!important;transform:none}
+:is(.mage-f,.mage-m,.dragonkin-f,.dragonkin-m,.foxfolk-f,.foxfolk-m) .layer-head.moonRim .piece{clip-path:polygon(0 30%,21% 47%,34% 39%,42% 31%,48% 18%,54% 18%,62% 35%,75% 47%,91% 42%,100% 29%,100% 100%,0 100%)!important}
+:is(.mage-f,.mage-m,.dragonkin-f,.dragonkin-m,.foxfolk-f,.foxfolk-m) .layer-head .piece+.piece{display:none}
 
 /* item tiles */
 .socket{--shine:#c0a472;position:relative;display:grid;place-items:center;aspect-ratio:1;width:100%;background:radial-gradient(ellipse at 50% 70%,#1e3952,#050d1c 77%);border-radius:14px;border:1px solid var(--shine);box-shadow:inset 0 0 0 3px #0007,inset 0 0 0 4px #ffda951c,0 3px 9px #0004;overflow:hidden;padding:0;flex:none}
@@ -108,7 +139,7 @@ button.socket:hover{background:#20364a;box-shadow:0 0 10px var(--shine)}
 .hnum{width:100%;border-collapse:collapse;margin:3px 0 10px;font-size:15px}
 .hnum td,.hnum th{padding:7px 3px;text-align:right;font-weight:400;border-bottom:1px solid #f1d8ac2e}
 .hnum th:first-child{text-align:left;display:flex;align-items:center;gap:9px}.hnum th span{line-height:1.2}.hnum th small{display:block;font-size:11.5px}
-.hnum .piece{width:28px;height:auto;aspect-ratio:var(--aspect);max-height:34px;flex:none}.hnum thead{color:var(--hm);font-size:12.5px}
+.hnum .piece{width:36px;height:auto;aspect-ratio:var(--aspect);max-height:36px;flex:none}.hnum thead{color:var(--hm);font-size:12.5px}
 
 /* talents */
 .treePage{background:linear-gradient(#09192e59,#09192e5c),url(../img/game/gallery.webp) center/cover;border-radius:18px;padding:18px}
@@ -121,12 +152,11 @@ button.socket:hover{background:#20364a;box-shadow:0 0 10px var(--shine)}
 .runePath>.runeNode{width:68%}
 .runeNode:hover,.runeNode[aria-pressed=true]{background:#d7eaff14;box-shadow:0 0 0 1px var(--shine)}
 .runeNode .hbar{width:74%;height:4px;margin:2px 0}.runeNode .hbar i{background:var(--shine)}
-.runeArt{position:relative;display:grid;place-items:center;width:58px;height:58px;border:1px solid #b2bad3;border-radius:12px;background:radial-gradient(#294e74,#070e1f)}
-.runeArt .piece{width:min(90%,90% * var(--aspect));height:auto;aspect-ratio:var(--aspect)}
-.runeArt b{position:absolute;bottom:-5px;right:-8px;background:#061328;border-radius:6px;border:1px solid #987d46;padding:1px 4px;font-size:11px}
+.runeArt{position:relative;display:block;width:78px;height:78px;border-radius:50%}.fork .runeArt{width:68px;height:68px}
+.runeArt b{position:absolute;bottom:-5px;right:-4px;background:#061328;border-radius:6px;border:1px solid #987d46;padding:1px 4px;font-size:11px}
 .runeNode strong{margin-top:5px;font-weight:600}
-.learnt .runeArt,.available .runeArt{border-color:var(--shine);box-shadow:0 0 13px color-mix(in srgb,var(--shine) 60%,transparent)}
-.available .runeArt::before{content:"✦";position:absolute;right:-7px;top:-12px;color:#fff4b1;text-shadow:0 0 8px #ffb542;font-size:19px}
+.learnt .runeArt,.available .runeArt{box-shadow:0 0 18px color-mix(in srgb,var(--shine) 65%,transparent)}
+.available .runeArt::before{content:"✦";position:absolute;right:-3px;top:-8px;color:#fff4b1;text-shadow:0 0 8px #ffb542;font-size:19px}
 .dormant:not(.available) .runeArt{filter:grayscale(.95);opacity:.74}
 .fork{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));position:relative;padding-top:27px;gap:2px}
 .fork::before,.fork::after{content:"";position:absolute;pointer-events:none}
@@ -138,10 +168,11 @@ button.socket:hover{background:#20364a;box-shadow:0 0 10px var(--shine)}
 .hgrid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
 .quest{display:flex;align-items:center;gap:13px;padding:12px 0;border-bottom:1px solid #f1d8ac2e}
 .quest>.socket{width:58px}.quest>div{flex:1;min-width:0}.quest strong{display:block;font-weight:600}.quest small{display:block}
+.quest>.reward{width:58px;height:58px;flex:none}
 .quest .mark{color:#8ce4c1;font-size:20px;width:20px}.quest .dim .piece{filter:grayscale(1);opacity:.6}
 .market{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px}
 .market article{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;background:#050f206e;border:1px solid #ac925163;border-radius:14px;padding:18px 10px}
-.market .socket{width:84px}.market .gbtn{margin-top:auto}.market strong{font-weight:600;font-size:15px}
+.market .socket{width:84px}.market .socket:has(.place){width:100%;aspect-ratio:1.5}.market .socket .place{width:calc(100% - 8px)}.market .unowned .socket:has(.place){filter:saturate(.45) brightness(.8);opacity:1}.market .gbtn{margin-top:auto}.market strong{font-weight:600;font-size:15px}
 .unowned .socket,.unowned .meadow,.unowned .hero-face{filter:grayscale(1);opacity:.68}
 .mountGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .steedCard{display:flex;flex-direction:column;align-items:center;gap:9px;overflow:hidden;padding:0 0 18px;background:linear-gradient(#0f2239,#081325);text-align:center;border-radius:17px;border:1px solid #92744a80}
@@ -153,6 +184,20 @@ button.socket:hover{background:#20364a;box-shadow:0 0 10px var(--shine)}
 .face{font:14px var(--sans);color:var(--hi);display:flex;flex-direction:column;gap:4px;padding:0 0 10px;text-align:center;border-radius:12px;border:1px solid #92744a80;background:#0b172a;cursor:pointer;overflow:hidden}
 .face:disabled{cursor:default}.face.on{border-color:#f6cb74;box-shadow:0 0 0 1px #f6cb74}.face .hero-face{width:100%;border-radius:0}
 
+/* the map of the journey and the guardian */
+.mapScroll{overflow-x:auto;border-radius:14px;border:1px solid #aa8b52;margin-bottom:6px}
+.worldMap{position:relative;min-width:680px;aspect-ratio:3/2;background-size:cover;container-type:inline-size}
+.stop{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:6.1cqw;height:3.6cqw;border-radius:50%;text-decoration:none;font:600 2.3cqw/1 var(--serif);color:#5a4420!important}
+.stop.ahead{opacity:.55}.stop.full{background:#1c6b52;color:#eafff5!important}
+a.stop:hover,a.stop:focus-visible{box-shadow:0 0 0 3px #ffe098,0 0 18px 6px #ffd26b}
+.stop.here{width:7cqw;height:7cqw;margin-top:-1.6cqw;overflow:hidden;border:3px solid #ffd57c;background:#0a1730;place-items:start center;box-shadow:0 0 0 2px #5a3c10,0 0 22px 8px #ffd26bb0}
+.stop.here .hero-face{width:112%;border-radius:0}
+.stopNo{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid #c49c50;background:#152844;color:#ffe098;font:500 20px var(--serif)}.stopNo.full{background:#115348;color:#cdffe8}
+.guardian{display:flex;align-items:center;gap:26px;margin-top:14px;background:linear-gradient(90deg,#071325e6,#071325b8),url(../img/game/scene-study.webp) center/cover}
+.guardian img{width:min(38%,230px);height:auto;flex:none;filter:drop-shadow(0 6px 8px #0009)}.guardian .gbtn{margin-top:14px}.guardian>div{display:flex;flex-direction:column;align-items:flex-start}
+.guardian p{font:italic 17px/1.5 var(--serif);color:var(--hi);text-shadow:0 1px 4px #000}
+.guardFace{background-size:330% auto;background-position:51% 1%;--aspect:1}
+
 /* sidebar card, invitation, messages */
 .hero-mini{display:flex;gap:12px;align-items:center;margin:0 4px 6px;padding:9px;border-radius:13px;text-decoration:none;color:#fff;background:linear-gradient(140deg,#152c4e,#0a1730);border:1px solid #aa8b5299}
 .hero-mini:hover,.hero-mini.on{border-color:#ffe098}
@@ -160,7 +205,8 @@ button.socket:hover{background:#20364a;box-shadow:0 0 10px var(--shine)}
 .hero-mini .hbar{margin:6px 0 0;height:5px}
 .ub.hero-invite{background:#132544;color:#fff5e0;border-color:#aa8b52}
 .hero-toast{position:fixed;z-index:70;left:50%;bottom:22px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;background:linear-gradient(140deg,#16294a,#071325);border:1px solid #f6cb74;border-radius:16px;padding:12px 26px;box-shadow:0 12px 40px #0008,0 0 26px #e7ae4c55;font-size:14px;max-width:calc(100vw - 32px);animation:drop .35s ease-out}
-.hero-toast b{font:500 20px var(--serif);color:#ffe8b7}.hero-toast.big b{font-size:32px}.hero-toast a{color:#ffd57c}
+.hero-toast b{font:500 20px var(--serif);color:#ffe8b7}.hero-toast.big b{font-size:32px}
+.hero-toast .medal{width:76px;height:76px;margin-bottom:4px}.hero-toast.big .medal{width:124px;height:124px;font-size:38px}.hero-toast a{color:#ffd57c}
 @keyframes drop{from{opacity:0;transform:translate(-50%,14px)}}
 
 /* Teacher's Edition: heroes */
@@ -172,12 +218,13 @@ button.socket:hover{background:#20364a;box-shadow:0 0 10px var(--shine)}
 .th-forms input,.th-forms select{display:block;width:100%;font:inherit;padding:8px 10px;margin-top:3px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
 
 @media(max-width:1180px){.fittingRoom{grid-template-columns:1fr}.panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.panels section:nth-child(2){grid-row:span 2}}
+@media(max-width:900px){.pick-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}}
 @media(max-width:1100px){.branches{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){
  .hgrid2,.panels{display:flex;flex-direction:column}.hgrid2>*{width:100%}.parchment:not(.stage){padding:16px}
  .gallery{height:118vw;max-height:620px;min-height:390px}.rack{width:14%}.leftRack{left:2%}.rightRack{right:2%}.characterName{font-size:13px}
  .branches{grid-template-columns:1fr}.treePage{padding:9px}.mountGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
- .market{grid-template-columns:repeat(2,minmax(0,1fr))}.faces{grid-template-columns:repeat(3,minmax(0,1fr))}.htabs{gap:5px}.htabs a{font-size:13px;padding:8px 12px}.pick-grid{gap:9px}
+ .market{grid-template-columns:repeat(2,minmax(0,1fr))}.faces{grid-template-columns:repeat(3,minmax(0,1fr))}.htabs{gap:5px}.htabs a{font-size:13px;padding:8px 12px}
 }
 @media(prefers-reduced-motion:reduce){.hero-app *,.hero-toast{animation:none!important}}
 
@@ -200,13 +247,12 @@ button.socket:hover{background:#20364a;box-shadow:0 0 10px var(--shine)}
 #hero-chip .hbar{width:84px;height:5px;margin:3px 0 0}
 .chip-dot{position:absolute;right:2px;top:-1px;width:10px;height:10px;border-radius:50%;background:#ffd57c;border:2px solid #0a1730}
 /* the talent of a section */
-.skill-ic{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:7px;background:#0a1730;border:1px solid #aa8b5299}
-.skill-ic .piece{width:min(18px,18px * var(--aspect));height:auto;aspect-ratio:var(--aspect)}
+.skill-ic{flex:none;display:grid;place-items:center;width:28px;height:28px}
 .sb-item .t{flex:1;min-width:0}
 #sec-talents:not(:empty){display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .skill-chip{display:flex;align-items:center;gap:9px;padding:5px 14px 5px 6px;border-radius:12px;text-decoration:none;background:linear-gradient(140deg,#152c4e,#0a1730);border:1px solid #aa8b5299;color:#c0ccdf}
 .skill-chip:hover{border-color:#ffe098}
-.skill-chip .skill-ic{width:32px;height:32px;border:0;background:none}.skill-chip .piece{width:min(28px,28px * var(--aspect))}
+.skill-chip .skill-ic{width:40px;height:40px}
 .skill-chip b{display:block;font:500 14px/1.25 var(--serif);color:#ffe8b7}.skill-chip small{display:block;font-size:12px}
 @media(max-width:560px){#hero-chip .hbar{width:56px}}
 @media print{#hero-chip,#sec-talents{display:none!important}}

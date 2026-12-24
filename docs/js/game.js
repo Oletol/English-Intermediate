@@ -1,7 +1,7 @@
 // The rules of the game. No Firebase and no page here: the functions take the data and return the hero.
 // Experience is always calculated from checked work, so hiding a result or a new check corrects it.
 import { INDEX_V, SCHOOLS, TALENTS, RANKS, PASS, POINTS_PER_LEVEL, XP, levelCost, WEEKLY, STREAKS, RELICS, CHAPTER_RELICS,
-  ITEMS, ITEM, MOUNTS, PRICE, PORTRAIT_LEVELS } from "./game-config.js?v=20261224a";
+  ITEMS, ITEM, MOUNTS, PRICE, PORTRAIT_LEVELS, PLACES, PET_GROWS } from "./game-config.js?v=20261224d";
 
 // ------------------------------------------------------------------ which talent an exercise develops
 // An exercise in course.json may say it itself: "skill": "vocab" | "grammar" | "reading" | "listening" | "writing"
@@ -167,7 +167,7 @@ export function computeHero({ units = [], group = {}, exr = {}, subs = {}, resul
     const r = t?.released ? tests[key] : null;
     const won = !!r && r.max > 0 && r.score / r.max >= XP.bossPass;
     if (r) add(xp, "boss", r.score * XP.testPoint + (won ? XP.boss : 0));
-    bosses.push({ key, title: t?.title || "Test", open: !!t?.open, score: r?.score ?? null, max: r?.max ?? null, won });
+    bosses.push({ key, unit: t?.unitId || key.split("--")[0], title: t?.title || "Test", open: !!t?.open, score: r?.score ?? null, max: r?.max ?? null, won });
   }
 
   // speaking points and quests from the teacher
@@ -191,6 +191,11 @@ export function computeHero({ units = [], group = {}, exr = {}, subs = {}, resul
   for (const [n, bonus] of STREAKS) if (streak.best >= n) add(xp, "flame", bonus);
 
   const doneChapters = chapters.filter((c) => c.done);
+  // the map: the units of the book in their order, each at its own place
+  const journey = units.filter((u) => u.track !== "watch").sort((a, b) => (a.order || 0) - (b.order || 0)).slice(0, PLACES.length).map((u) => {
+    const own = chapters.filter((c) => c.unit === u.id);
+    return { id: u.id, title: u.title || "", soon: u.status === "soon", total: own.length, done: own.filter((c) => c.done).length };
+  });
   const metrics = { texts, words: wordCount, revisions, talks, days: days.length, bestWeeks: streak.best, chapters: doneChapters.length,
     speech: speech.all, "speech:fluency": speech.fluency, "speech:accuracy": speech.accuracy };
   for (const t of TALENTS) if (t.metric.startsWith("ex:")) metrics[t.metric] = passed[t.metric.slice(3)] || 0;
@@ -229,12 +234,14 @@ export function computeHero({ units = [], group = {}, exr = {}, subs = {}, resul
   return { hero: hero?.hero || "", xp: total, sources: xp, bonusXp, bonusGold, ...lv, gold, bought, owns, gear, skills, portrait,
     mount: MOUNTS.find((m) => m.key === hero?.mount && owns(m.key)) || null, episodes,
     ranks, gains, metrics, spent, points: Math.max(0, POINTS_PER_LEVEL * (lv.level - 1) - spent),
-    chapters, bosses, quests, weekly, streak, days: days.length, speech, talks, talksWaiting, pending, pendingTasks };
+    chapters, journey, bosses, quests, weekly, streak, days: days.length, speech, talks, talksWaiting, pending, pendingTasks };
 }
 export const priceOf = (key) => {
   const o = ITEM[key] || MOUNTS.find((m) => m.key === key);
   return o && o.level > 1 ? o.level * (PRICE[o.slot || "mount"] || PRICE.item) : 0;
 };
+// a pet grows up with its hero
+export const petGrows = (o) => o.level + PET_GROWS;
 export const levelFor = (key) => (ITEM[key] || MOUNTS.find((m) => m.key === key))?.level || 1;
 export const canBuy = (h, key) => !h.owns(key) && priceOf(key) > 0 && levelFor(key) <= h.level && priceOf(key) <= h.gold;
 export function talentState(h, t) {

@@ -244,7 +244,7 @@ service cloud.firestore {
       function validHero(d) {
         return d.keys().hasOnly(['uid', 'hero', 'gear', 'mount', 'bought', 'ranks', 'portrait', 'createdAt', 'updatedAt'])
           && d.uid == uid
-          && d.hero in ['elf-f', 'elf-m']
+          && d.hero in ['elf-f', 'elf-m', 'mage-f', 'mage-m', 'dragonkin-f', 'dragonkin-m', 'foxfolk-f', 'foxfolk-m']
           && d.gear is map && d.gear.size() <= 20
           && d.mount is string && d.mount.size() <= 40
           && d.bought is list && d.bought.size() <= 200

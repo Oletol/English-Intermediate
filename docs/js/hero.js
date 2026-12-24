@@ -1,10 +1,10 @@
 // The hero of the student: live data, the page #hero/…, the card in the sidebar and the messages about new experience.
 // If the game rules are not published in Firebase yet, the hero stays hidden and the course works as before.
-import { db, doc, setDoc, updateDoc, onSnapshot, serverTimestamp } from "./fb.js?v=20261224a";
-import { esc, subId, friendlyError } from "./common.js?v=20261224a";
-import { computeHero, gameIndex, dayNo, talentState, priceOf, canBuy, sectionSkills } from "./game.js?v=20261224a";
-import { TALENTS, HEROES, ITEM, ROMAN, METRIC_WORDS } from "./game-config.js?v=20261224a";
-import { heroPageHTML, heroMini, heroChip, skillIcon, skillLine, pickerHTML, HERO_TABS } from "./hero-view.js?v=20261224a";
+import { db, doc, setDoc, updateDoc, onSnapshot, serverTimestamp } from "./fb.js?v=20261224d";
+import { esc, subId, friendlyError } from "./common.js?v=20261224d";
+import { computeHero, gameIndex, dayNo, talentState, priceOf, canBuy, petGrows, sectionSkills } from "./game.js?v=20261224d";
+import { TALENTS, HEROES, ITEM, ROMAN, METRIC_WORDS } from "./game-config.js?v=20261224d";
+import { talentIcon, rewardIcon, heroPageHTML, heroMini, heroChip, skillIcon, skillLine, itemName, pickerHTML, HERO_TABS } from "./hero-view.js?v=20261224d";
 
 const H = { uid: null, view: false, on: false, hero: undefined, awards: null, activity: undefined, exr: {}, subs: {}, results: {}, tests: {}, unsub: {}, src: null, change: () => {}, waiting: new Set() };
 const ui = { slot: "", focus: "", shop: "head", picked: "" };
@@ -155,17 +155,17 @@ function note(html, big = false, ms = big ? 9000 : 4500) {
   setTimeout(() => el.remove(), ms);
 }
 let seenTimer = null;
-// the talent that has moved and is the closest to its next rank: "4 more exercises to Rune Craft II"
+// the talent that has moved and is the closest to its next rank: "4 more exercises to Rune Craft II", with its picture
 function nextRank(h, old) {
-  if (!old) return "";
+  if (!old) return { text: "" };
   const list = TALENTS.filter((t) => (h.metrics[t.metric] || 0) > (old[t.metric] || 0)).map((t) => ({ t, s: talentState(h, t) })).filter(({ s }) => !s.full && s.parentOk);
   const name = ({ t, s }) => `${esc(t.name)} ${ROMAN[s.rank + 1]}`;
   const ready = list.find(({ t, s }) => s.can && (old[t.metric] || 0) < s.goal && s.value >= s.goal);
-  if (ready) return `${name(ready)} is open: you can learn it`;
+  if (ready) return { text: `${name(ready)} is open: you can learn it`, icon: rewardIcon("talent") };
   const near = list.filter(({ s }) => !s.open).sort((a, b) => b.s.value / b.s.goal - a.s.value / a.s.goal)[0];
-  if (!near) return "";
+  if (!near) return { text: "" };
   const n = near.s.goal - near.s.value;
-  return `${n} more ${METRIC_WORDS[near.t.metric.split(":")[0]][n === 1 ? 0 : 1]} to ${name(near)}`;
+  return { text: `${n} more ${METRIC_WORDS[near.t.metric.split(":")[0]][n === 1 ? 0 : 1]} to ${name(near)}`, icon: talentIcon(near.t.icon) };
 }
 // wait until all the documents have arrived: a half-loaded hero must not look like a change
 function watchProgress() {
@@ -174,12 +174,17 @@ function watchProgress() {
     if (document.hidden) return;      // the message waits until the student looks at the page
     if (H.view || !heroReady() || !H.hero?.hero || H.waiting.size || H.activity === undefined) return;
     const h = currentHero(), key = `hero:${H.uid}`;
+    const wins = [...h.quests.filter((q) => q.done).map((q) => ({ id: "q:" + q.id, icon: "quest", text: `Quest completed: ${esc(q.title)}` })),
+      ...h.chapters.filter((c) => c.done).map((c) => ({ id: "c:" + c.key, icon: "open", text: `Chapter complete: ${esc(c.title)}` }))];
+    const won = wins.map((w) => w.id);
     let old = null;
-    try { old = JSON.parse(localStorage.getItem(key)); localStorage.setItem(key, JSON.stringify({ xp: h.xp, level: h.level, metrics: h.metrics })); } catch { return; }
+    try { old = JSON.parse(localStorage.getItem(key)); localStorage.setItem(key, JSON.stringify({ xp: h.xp, level: h.level, metrics: h.metrics, won })); } catch { return; }
     if (!old) return;
-    const talent = nextRank(h, old.metrics);
-    if (h.level > old.level) note(`<b>Level ${h.level}!</b><span>+${h.xp - old.xp} XP · a talent point and new things in the shop</span>${talent ? `<span>${talent}</span>` : ""}<a href="#hero/talents">Open the talent tree</a>`, true);
-    else if (h.xp > old.xp) note(`<b>+${h.xp - old.xp} XP</b><span>${talent || `${h.need - h.into} XP to level ${h.level + 1}`}</span>`, false, 8000);
+    const talent = nextRank(h, old.metrics), win = old.won && wins.find((w) => !old.won.includes(w.id));
+    const pet = ITEM[`friend:${h.gear.friend}`], grew = pet && old.level < petGrows(pet) && h.level >= petGrows(pet);
+    const lines = [win?.text, grew && `Your ${pet.name.toLowerCase()} has grown up. Meet your ${itemName(pet, h).toLowerCase()}!`, talent.text].filter(Boolean).map((x) => `<span>${x}</span>`).join("");
+    if (h.level > old.level) note(`${rewardIcon("level", h.level)}<b>Level ${h.level}!</b><span>+${h.xp - old.xp} XP · a talent point and new things in the shop</span>${lines}<a href="#hero/talents">Open the talent tree</a>`, true);
+    else if (h.xp > old.xp) note(`${win ? rewardIcon(win.icon) : talent.icon || ""}<b>+${h.xp - old.xp} XP</b>${lines || `<span>${h.need - h.into} XP to level ${h.level + 1}</span>`}`, false, 8000);
   }, 700);
 }
 

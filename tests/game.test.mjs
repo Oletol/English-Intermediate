@@ -1,8 +1,8 @@
 // Правила игры: расчёт героя без Firebase и браузера. Запуск: node --test tests/game.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeHero, gameIndex, levelOf, talentState, chapterRelic, priceOf, canBuy, weekNo } from '../docs/js/game.js';
-import { TALENTS, SCHOOLS, levelCost, ITEMS, ITEM, MOUNTS, RELICS, CHAPTER_RELICS } from '../docs/js/game-config.js';
+import { computeHero, gameIndex, levelOf, talentState, chapterRelic, priceOf, canBuy, weekNo, petGrows } from '../docs/js/game.js';
+import { HEROES, PORTRAIT_LEVELS, TALENTS, SCHOOLS, levelCost, ITEMS, ITEM, MOUNTS, RELICS, CHAPTER_RELICS, PLACES, SCENES, GROWN } from '../docs/js/game-config.js';
 
 const items = (n) => Array.from({ length: n }, (_, i) => ({ id: String(i + 1) }));
 const content = { sections: [
@@ -114,11 +114,20 @@ test('баланс: золота хватает не больше чем на п
     assert.ok(xpTo(L) / 2 < cost / 2, `уровень ${L}`); assert.ok(xpTo(L) / 2 > cost / 5, `уровень ${L}: слишком трудно`);
   }
 });
+test('карта: юниты учебника по порядку, без Watch & Talk', () => {
+  const u2 = { id: 'u2', order: 2, title: 'Next', status: 'soon', sections: [] }, w = { id: 'w9', order: 0, track: 'watch', sections: [] };
+  const h = computeHero({ ...base, units: [u2, w, { ...unit, order: 1 }], group: { tests: { 'u1--t': { unitId: 'u1', open: true, title: 'Test' } } } });
+  assert.deepEqual(h.journey.map((x) => [x.id, x.soon, x.done]), [['u1', false, 0], ['u2', true, 0]]);
+  assert.equal(h.bosses[0].unit, 'u1');
+});
 test('данные настроек целы', () => {
+  assert.equal(PLACES.length, 12); assert.equal(SCENES.length, ITEMS.filter((o) => o.slot === 'scene').length);
+  assert.equal(GROWN.length, ITEMS.filter((o) => o.slot === 'friend').length); assert.equal(petGrows(ITEM['friend:0']), 9);
   assert.equal(new Set(TALENTS.map((t) => t.key)).size, 18);
   assert.equal(new Set(ITEMS.map((o) => o.key)).size, ITEMS.length);
   for (const t of TALENTS) assert.ok(t.goals[0] < t.goals[1] && t.goals[1] < t.goals[2] && t.levels[0] < t.levels[1] && t.levels[1] < t.levels[2] && !!t.xp !== !!t.gold, t.key);
   for (const r of Object.values(CHAPTER_RELICS)) assert.ok(RELICS[r]);
-  assert.ok(RELICS[chapterRelic('u9/new')]); assert.equal(SCHOOLS.length, 6); assert.equal(MOUNTS.length, 6);
+  assert.ok(RELICS[chapterRelic('u9/new')]); assert.equal(SCHOOLS.length, 6); assert.equal(MOUNTS.length, 12); assert.equal(new Set(MOUNTS.map((m) => m.sheet + m.cell)).size, 12);
+  for (const h of Object.values(HEROES)) assert.equal(h.names.length, PORTRAIT_LEVELS.length);
   for (const o of ITEMS) assert.ok(o.level >= 1 && ITEM[o.key] === o);
 });

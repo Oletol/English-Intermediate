@@ -77,7 +77,7 @@ assert.equal(await s.getAttribute('#unit-nav a[href="#u1/grammar1"] .skill-ic', 
 assert.equal(await s.getAttribute('#unit-nav a[href="#u1/speaking"] .skill-ic', "title"), "Silver Tongue: speaking");
 await s.click("#hero-chip"); await s.waitForSelector(".characterName");
 for (const ex of exs.slice(1)) await checkOne(ex);
-await s.waitForSelector(".hero-toast.big", { timeout: 5000 }); await shot(s, "2-level-up");
+await s.waitForSelector(".hero-toast.big", { timeout: 5000 }); assert.match(await s.textContent(".hero-toast.big"), /^2Level 2!.*Chapter complete: Grammar in use/, "щит с уровнем и пройденная глава"); await shot(s, "2-level-up");
 assert.doesNotMatch(await s.textContent(".characterName"), /Level 1 /);
 await s.goto(`${BASE}/index.html#hero/treasury`); await s.waitForSelector("text=Hourglass");
 
@@ -125,14 +125,27 @@ await s.goto(`${BASE}/index.html#hero/shop`); await s.click('[data-hero="shop"][
 await s.click('[data-hero="buy"][data-id="chest:0"], [data-hero="wear"][data-id="chest:0"]'); await s.waitForTimeout(200);
 if (!(await dbOf(s))["heroes/S1"].gear.chest) await s.locator('[data-hero="wear"][data-id="chest:0"]').click();
 await s.waitForSelector("text=Take off"); await shot(s, "6-shop");
-await s.goto(`${BASE}/index.html#hero/mounts`); await s.waitForSelector(".steedCard"); await shot(s, "7-mounts");
+await s.goto(`${BASE}/index.html#hero/mounts`); await s.waitForSelector(".steedCard"); assert.equal(await s.locator(".steedCard").count(), 12); await shot(s, "7-mounts");
 await s.goto(`${BASE}/index.html#hero/portraits`); await s.click('[data-hero="portrait"][data-id="1"]'); await s.waitForSelector('.face.on[data-id="1"]'); await shot(s, "8-portraits");
 await s.goto(`${BASE}/index.html#hero/character`); await s.waitForTimeout(600); await shot(s, "9-character");
+
+step("Карта, хранитель юнита, взрослый питомец");
+await s.goto(`${BASE}/index.html#hero/map`); await s.waitForSelector(".worldMap");
+assert.equal(await s.locator(".stop").count(), 12); assert.equal(await s.locator("a.stop.here").count(), 1);
+assert.match(await s.textContent(".guardian"), /Keeper of the Shared House.*meets you at the unit test/s); await shot(s, "10-map");
+await t.evaluate(() => { const d = JSON.parse(localStorage.getItem("mock:db")); d["groups/ANNA"].tests = { "u1--final": { unitId: "u1", title: "Unit test", minutes: 40, open: true, released: false } };
+  Object.assign(d["heroes/S1"], { bought: [...d["heroes/S1"].bought, "friend:0"], gear: { ...d["heroes/S1"].gear, friend: 0 } }); d["heroAwards/S1"].quests.huge = { title: "The long road", xp: 6000, relic: 2, done: true, at: 2 }; localStorage.setItem("mock:db", JSON.stringify(d)); });
+await s.goto("about:blank"); await s.goto(`${BASE}/index.html#hero/map`);
+await s.waitForSelector('.guardian a[href="#test/u1--final"]');
+await s.waitForSelector(".hero-toast.big"); assert.match(await s.textContent(".hero-toast.big"), /Your owlet has grown up. Meet your owl!/);
+await s.goto(`${BASE}/index.html#hero/quests`); await s.waitForSelector(".guardFace"); await shot(s, "11-boss");
+await s.goto(`${BASE}/index.html#hero/shop`); await s.click('[data-hero="shop"][data-id="scene"]'); await s.waitForSelector(".piece.place"); await shot(s, "12-locations");
+await s.click('[data-hero="shop"][data-id="friend"]'); await s.waitForSelector("text=Fully grown"); await shot(s, "13-pets");
 await s.setViewportSize({ width: 390, height: 844 });
-for (const p of ["character", "talents", "quests", "shop", "mounts", "treasury", "portraits"]) {
+for (const p of ["map", "character", "talents", "quests", "shop", "mounts", "treasury", "portraits"]) {
   await s.goto(`${BASE}/index.html#hero/${p}`); await s.waitForTimeout(250);
   assert.ok(await s.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${p}: нет прокрутки вбок`);
-  if (p === "character" || p === "talents") await shot(s, `m-${p}`);
+  if (["map", "character", "talents"].includes(p)) await shot(s, `m-${p}`);
 }
 await s.goto(`${BASE}/index.html#u1/vocabulary2`); await s.waitForSelector(".skill-chip");
 assert.ok(await s.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "раздел: нет прокрутки вбок"); await s.screenshot({ path: `${SHOTS}/m-section.png` });
@@ -140,7 +153,10 @@ assert.ok(await s.evaluate(() => document.documentElement.scrollWidth <= innerWi
 step("Новый выбор персонажа с разрешения преподавателя");
 await t.goto(`${BASE}/teacher.html#tools/heroes`); await t.waitForSelector('[data-act="hero-reset"]:not([disabled])'); await t.click('[data-act="hero-reset"]');
 await s.goto(`${BASE}/index.html#hero`); await s.waitForSelector(".picker");
-await s.click('[data-hero="pick"][data-id="elf-f"]'); await s.click('[data-hero="choose"]'); await s.waitForSelector(".doll.elf-f .layer-boots");
+assert.equal(await s.locator(".pick").count(), 8);
+assert.ok(await s.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "выбор героя: нет прокрутки вбок"); await shot(s, "m-picker");
+await s.click('[data-hero="pick"][data-id="foxfolk-f"]'); await s.click('[data-hero="choose"]'); await s.waitForSelector(".doll.foxfolk-f .layer-boots");
+await s.goto(`${BASE}/index.html#hero/portraits`); await s.waitForSelector("text=Library night"); assert.equal(await s.locator("text=Wanderer").count(), 0, "у новых героев свои названия портретов"); await shot(s, "m-portraits");
 assert.deepEqual(errors, []);
 await browser.close();
 console.log("✓ hero.e2e");

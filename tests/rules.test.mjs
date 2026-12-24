@@ -245,7 +245,8 @@ test('персонаж: студент выбирает сам и один ра�
   await assertFails(deleteDoc(ref));
   await assertFails(getDoc(doc(as(B), 'heroes', A)));
   await assertSucceeds(updateDoc(doc(as(T), 'heroes', A), { hero: '' }));
-  await assertSucceeds(updateDoc(ref, { hero: 'elf-m', updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(ref, { hero: 'troll', updatedAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(ref, { hero: 'foxfolk-m', updatedAt: serverTimestamp() }));
 });
 test('награды пишет только преподаватель, студент видит свои', async () => {
   await assertFails(setDoc(doc(as(A), 'heroAwards', A), { uid: A, speech: [] }));
