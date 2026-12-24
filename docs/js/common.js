@@ -1,7 +1,7 @@
 // Общие функции: отрисовка упражнений, автопроверка, подсчёт баллов.
 // Используются и студенческой, и преподавательской страницей.
-import { metricsLine } from "./transcribe.js?v=20261224h";
-import { IPA } from "./ipa.js?v=20261224h";
+import { metricsLine } from "./transcribe.js?v=20261224i";
+import { IPA } from "./ipa.js?v=20261224i";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

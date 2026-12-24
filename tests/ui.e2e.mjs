@@ -221,7 +221,7 @@ assert.ok(ltCalls >= 1, "LanguageTool вызывался");
 assert.equal(await s1.locator("#ex-m5 mark.lt").first().textContent(), "has went");
 const fbText = await s1.textContent("#ex-m5 .wfb");
 assert.ok(fbText.includes("has gone"), "предложено исправление");
-assert.ok(/Unit phrases used \(\d+ of \d+\): .*keep in touch/.test(fbText), "учтены фразы юнита");
+assert.ok(/Phrases from this section used \(\d+ of \d+\): .*keep in touch/.test(fbText), "учтены фразы юнита");
 assert.equal(await s1.locator(sel("m5", "1")).isDisabled(), false, "текст можно исправить");
 await s1.locator("#ex-m5 li").first().screenshot({ path: `${SHOTS}/20-writing-feedback.png` });
 await s1.fill(sel("m5", "1"), t1.replace("has went", "has gone"));

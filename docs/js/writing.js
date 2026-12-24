@@ -1,8 +1,8 @@
-// Checking free writing: grammar and spelling (LanguageTool), vocabulary level (CEFR-J A1–B2,
+// Checking free writing: grammar and spelling (LanguageTool, or AI: see ai-check.js), vocabulary level (CEFR-J A1–B2,
 // Octanove C1–C2, Google 10,000 frequency list as a fallback) and use of the unit's vocabulary.
 // The check runs in the teacher's browser when the teacher clicks the button; the result is
 // saved for each student in exerciseResults and shown under their text.
-import { esc } from "./common.js?v=20261224h";
+import { esc } from "./common.js?v=20261224i";
 
 const LT_URL = "https://api.languagetool.org/v2/check";
 const LT_LANG = "en-GB";
@@ -85,7 +85,11 @@ export function vocabProfile(text, V, unitPhrases = []) {
 const WILD = new Set(["something", "somebody", "someone", "sb", "sth", "one's"]);
 const DET = new Set(["a", "an", "the", "my", "your", "his", "her", "its", "our", "their", "this", "that", "these", "those", "some", "any"]);
 export function phraseUsed(phrase, toks) {
-  const p = tokens(phrase).map((t) => (WILD.has(t) ? "*" : DET.has(t) ? "?" : new Set(candidates(t))));
+  // the words of the text have lost their endings 's, 'd, 're… (see vocabProfile), so the phrase must lose them too:
+  // otherwise "get on somebody's nerves" and "I'd imagine" are never found. "be happy to do something" = "be happy to …"
+  const p = tokens(String(phrase).replace(/\bdo something\b/gi, "something"))
+    .map((t) => (WILD.has(t) ? t : t.replace(/'(s|t|ll|re|ve|d|m)$/, ""))).filter((t) => t && !NOT_WORDS.has(t))
+    .map((t) => (WILD.has(t) ? "*" : DET.has(t) ? "?" : new Set(candidates(t))));
   const sets = toks.map((t) => new Set(candidates(t)));
   const same = (a, b) => [...a].some((x) => b.has(x));
   const match = (i, j) => {
@@ -100,16 +104,34 @@ export function phraseUsed(phrase, toks) {
   return false;
 }
 
-// The unit's vocabulary database: flashcard fronts + any "vocab" lists in exercises
+// The unit's vocabulary database: flashcard fronts + any "vocab" lists in exercises (replaced exercises are left out)
 export function unitVocabulary(content) {
   const out = new Set();
   for (const s of content?.sections || [])
     for (const b of s.blocks || []) {
+      if (b.old) continue;
       // verb forms in brackets ("lie low (lay, lain)") are not part of the phrase
-      if (b.type === "flashcards") (b.cards || []).forEach((c) => out.add(String(c.front).replace(/\s*\([^)]*\)\s*$/, "")));
+      // discussion cards are questions, not vocabulary
+      if (b.type === "flashcards" && b.style !== "discussion") (b.cards || []).forEach((c) => out.add(String(c.front).replace(/\s*\([^)]*\)\s*$/, "")));
       if (Array.isArray(b.vocab)) b.vocab.forEach((v) => out.add(v));
     }
   return [...out];
+}
+
+// The phrases a text is checked for: the list of the task itself, else the cards of its section ("use the words from
+// this section"), else the whole unit.
+export function taskVocabulary(content, ex) {
+  if (Array.isArray(ex?.vocab) && ex.vocab.length) return { phrases: ex.vocab, scope: "task" };
+  const sec = (content?.sections || []).find((s) => (s.blocks || []).some((b) => b.id && b.id === ex?.id));
+  const own = sec ? unitVocabulary({ sections: [sec] }) : [];
+  return own.length ? { phrases: own, scope: "section" } : { phrases: unitVocabulary(content), scope: "unit" };
+}
+// Vocabulary level of a text: the lowest level that covers 95% of its listed words
+export function textLevel(counts) {
+  const total = LEVELS.reduce((n, l) => n + (counts?.[l] || 0), 0);
+  let acc = 0;
+  for (const l of total ? LEVELS : []) { acc += counts[l] || 0; if (acc / total >= 0.95) return l; }
+  return "";
 }
 
 // ------------------------------------------------------------------ the unit's grammar in free writing
@@ -130,8 +152,14 @@ const SUBJ = "(?:\\s+(?:i|you|we|they|he|she|it))?";
 const ADV = "(?:\\s+(?:not|never|just|already|ever|always|still|recently|only|really|also|finally))*";
 export const GRAMMAR = {
   "present-continuous": { label: "present continuous", re: new RegExp(`\\b${BE}${SUBJ}${ADV}\\s+([a-z-]+ing)\\b`, "gi"), skip: (m) => ING_NOT_VERB.has(m[1].toLowerCase()) },
-  "present-perfect": { label: "present perfect", re: new RegExp(`\\b${HAVE}${SUBJ}${ADV}\\s+(?!been\\s+[a-z]+ing\\b)([a-z]+ed|${PART})\\b`, "gi"), skip: (m) => NOT_PARTICIPLE.has(m[1].toLowerCase()) },
+  "present-perfect": { label: "present perfect", re: new RegExp(`(?<!\\b(?:must|might|may|could|can't|cannot|couldn't|would|should|to)(?:\\s+not)?\\s+)\\b${HAVE}${SUBJ}${ADV}\\s+(?!been\\s+[a-z]+ing\\b)([a-z]+ed|${PART})\\b`, "gi"), skip: (m) => NOT_PARTICIPLE.has(m[1].toLowerCase()) },
   "present-perfect-continuous": { label: "present perfect continuous", re: new RegExp(`\\b(?:${HAVE}|'s)${SUBJ}${ADV}\\s+been\\s+[a-z]+ing\\b`, "gi") },
+  "past-continuous": { label: "past continuous", re: new RegExp(`\\b(?:was|were|wasn't|weren't)${SUBJ}${ADV}\\s+(?!going\\s+to\\b)([a-z-]+ing)\\b`, "gi"), skip: (m) => ING_NOT_VERB.has(m[1].toLowerCase()) },
+  "past-perfect": { label: "past perfect", re: new RegExp(`\\b(?:had|hadn't|(?:i|you|we|they|he|she|it)'d)${SUBJ}${ADV}\\s+(?!been\\s+[a-z]+ing\\b)([a-z]+ed|${PART})\\b`, "gi"), skip: (m) => NOT_PARTICIPLE.has(m[1].toLowerCase()) },
+  "past-perfect-continuous": { label: "past perfect continuous", re: new RegExp(`\\b(?:had|hadn't|(?:i|you|we|they|he|she|it)'d)${SUBJ}${ADV}\\s+been\\s+[a-z]+ing\\b`, "gi") },
+  // "be / get used to" is another structure
+  "used-to": { label: "used to", re: /(\b(?:am|is|are|was|were|be|been|get|gets|got|getting|'m|'s|'re)\s+(?:not\s+)?)?\b(?:used\s+to|did(?:n't|\s+not)?\s+(?:(?:i|you|we|they|he|she|it)\s+)?use\s+to)\s+[a-z]+/gi, skip: (m) => !!m[1] },
+  "modal-perfect": { label: "must / might / can't have done", re: new RegExp(`\\b(?:must|might|may|could|can't|cannot|couldn't)(?:\\s+not)?\\s+have${ADV}\\s+([a-z]+ed|${PART})\\b`, "gi"), skip: (m) => NOT_PARTICIPLE.has(m[1].toLowerCase()) },
   "comparative": { label: "comparative + than", re: /\b(?:more|less|better|worse|[a-z]+er)\s+(?:[a-z]+\s+)?than\b/gi, skip: (m) => /^(?:rather|other)\b/i.test(m[0]) },
   "superlative": { label: "superlative", re: /\bthe\s+(?:(?:second|third)\s+)?(?:most|least|best|worst|[a-z]{2,}est)\b/gi,
     skip: (m) => /\b(?:rest|west|east|interest|forest|test|guest|chest|nest|request|contest|protest|honest|modest)$/i.test(m[0]) },
@@ -189,7 +217,20 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // ------------------------------------------------------------------ feedback shown under the text
 export function wordCount(text) { return tokens(text).length; }
 
-export function feedbackHTML(fb, { checkedAt } = {}) {
+const SCOPE = { task: "Phrases for this task used", section: "Phrases from this section used", episode: "Phrases from this episode used" };
+
+// AI only: every use of the unit's structures, right or wrong
+function targetHTML(fb) {
+  if (!fb.target?.length) return "";
+  const by = {};
+  for (const t of fb.target) (by[t.id] ??= []).push(t);
+  const q = (t) => `<span class="${t.ok ? "tg-ok" : "tg-bad"}">“${esc(t.quote)}”${t.ok ? " – correct" : ` – not correct${t.fix ? `, better: “${esc(t.fix)}”` : ""}`}</span>`;
+  return `<div class="wfb-g"><div class="wfb-gh">Unit grammar in this text</div>
+    <ul>${Object.entries(by).map(([id, l]) => `<li><b>${esc(GRAMMAR[id]?.label || id)}:</b> ${l.slice(0, 6).map(q).join("; ")}</li>`).join("")}</ul></div>`;
+}
+
+// teacher: also show what is meant for the teacher only (the AI's estimate of the level)
+export function feedbackHTML(fb, { checkedAt, teacher = false } = {}) {
   if (!fb) return "";
   const text = String(fb.text || "");
   // highlighted text
@@ -207,14 +248,18 @@ export function feedbackHTML(fb, { checkedAt } = {}) {
   const bars = v ? LEVELS.map((l) => `<span class="lvchip lv-${l}" title="${l}: ${v.counts[l]} words">${l} <b>${Math.round((100 * v.counts[l]) / total)}%</b></span>`).join("") : "";
   return `<div class="wfb">
     <div class="wfb-h">Feedback on your text${checkedAt ? ` <span class="muted">· checked ${esc(checkedAt)}</span>` : ""}</div>
+    ${fb.comment ? `<p class="wfb-comment">${esc(fb.comment)}</p>` : ""}
+    ${teacher && fb.aiLevel ? `<p class="wfb-line"><b>Level of the whole text (AI estimate, only you see it):</b> ${esc(fb.aiLevel)}</p>` : ""}
     ${fb.grammarError ? `<p class="muted">The grammar check was not available this time.</p>` : ""}
     <div class="wfb-text">${html}</div>
     ${issues ? `<ul class="wfb-issues">${issues}</ul>` : fb.grammarError ? "" : `<p class="wfb-ok">No grammar or spelling problems were found.</p>`}
+    ${targetHTML(fb)}
     ${v ? `<div class="wfb-v"><span class="muted">${v.words} words</span> ${bars}</div>
       ${v.high.length ? `<p class="wfb-line"><b>Words at B2 and above:</b> ${v.high.map((x) => `${esc(x.w)} <small>${x.l}</small>`).join(", ")}</p>` : ""}
-      ${fb.unitTotal ? `<p class="wfb-line"><b>${fb.scope === "episode" ? "Phrases from this episode used" : "Unit phrases used"} (${v.unitUsed.length} of ${fb.unitTotal}):</b> ${v.unitUsed.length ? v.unitUsed.map(esc).join(", ") : "none yet"}</p>` : ""}
+      ${fb.level ? `<p class="wfb-line"><b>Vocabulary level:</b> ${esc(fb.level)} <span class="muted">(95% of the words found in the lists are at this level or below)</span></p>` : ""}
+      ${fb.unitTotal ? `<p class="wfb-line"><b>${SCOPE[fb.scope] || "Unit phrases used"} (${v.unitUsed.length} of ${fb.unitTotal}):</b> ${v.unitUsed.length ? v.unitUsed.map(esc).join(", ") : "none yet"}</p>` : ""}
       ${fb.grammarTotal ? `<p class="wfb-line"><b>Unit grammar used (${(fb.grammar || []).length} of ${fb.grammarTotal}):</b> ${(fb.grammar || []).length ? fb.grammar.map((g) => `${esc(g.label)} <i>(${esc(g.eg)})</i>`).join(", ") : "none yet"}${fb.grammarMissing?.length ? ` <span class="muted">· not used: ${fb.grammarMissing.map(esc).join(", ")}</span>` : ""}</p>` : ""}
       ${v.offList.length ? `<p class="wfb-line muted">Not in the word lists (names, rare words or misspellings): ${v.offList.map(esc).join(", ")}</p>` : ""}` : ""}
-    <p class="wfb-src">Grammar suggestions by <a href="https://languagetool.org" target="_blank">LanguageTool</a> · vocabulary levels from the CEFR-J Wordlist and the Octanove Vocabulary Profile</p>
+    <p class="wfb-src">${fb.engine === "ai" ? `Comment and corrections written by AI (${esc(fb.engineName || "")}): it can be wrong, so ask your teacher if something is unclear` : `Grammar suggestions by <a href="https://languagetool.org" target="_blank">LanguageTool</a>`} · vocabulary levels from the CEFR-J Wordlist and the Octanove Vocabulary Profile</p>
   </div>`;
 }

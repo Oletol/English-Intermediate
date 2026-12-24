@@ -116,10 +116,9 @@ for (const ex of ["gp10b", "gp9b"]) {
 }
 await s.goto(`${BASE}/index.html#u1/grammar1`); await s.waitForSelector("#ex-gp10b .wfb", { timeout: 8000 });
 const fbText = await s.textContent("#ex-gp10b .wfb");
-assert.match(fbText, /Unit grammar used \(4 of 8\)/, fbText);
+assert.match(fbText, /Unit grammar used \(3 of 3\)/, fbText);
 assert.match(fbText, /present perfect continuous \(have been staying\)/);
 assert.match(fbText, /present continuous \('m helping\)/);
-assert.match(fbText, /exclamation with What \/ How \(What a place!\)/);
 assert.match(fbText, /Unit phrases used \(\d+ of \d+\):[^\n]*generous/);
 assert.match(await s.textContent("#ex-gp9b .wfb"), /present perfect continuous \(have been learning\)/);
 await s.locator("#ex-gp10b").screenshot({ path: `${SHOTS}/writing-feedback.png` });

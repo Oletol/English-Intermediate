@@ -4,21 +4,22 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, orderBy,
   writeBatch, arrayUnion, arrayRemove, serverTimestamp,
-} from "./fb.js?v=20261224h";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261224h";
+} from "./fb.js?v=20261224i";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261224i";
 import {
   esc, renderBlocks, renderExercise, exercisesOf, isAuto, gradeAuto, buildResult, keyText, norm,
   fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, KIND_LABEL, isTeacherChecked, gradeExercise, wireFlashcards, isManual,
   ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor, readInput, countWords,
   currentExercises, hasAnswers, talksOf, talkDone, shortDay, keepOpen,
-} from "./common.js?v=20261224h";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224h";
-import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, unitGrammar, grammarUsed, GRAMMAR, feedbackHTML, sleep } from "./writing.js?v=20261224h";
-import "./speaking.js?v=20261224h";
-import { metricsLine } from "./transcribe.js?v=20261224h";
-import { startHero, stopHero, syncHero, sectionIcon, sectionLine, taskGoals } from "./hero.js?v=20261224h";
-import { gameIndex } from "./game.js?v=20261224h";
-import { viewHeroes, heroHandlers, heroTalentClick, refreshHeroes, ensureGameIndex } from "./hero-teacher.js?v=20261224h";
+} from "./common.js?v=20261224i";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224i";
+import { loadVocab, grammarCheck, vocabProfile, taskVocabulary, textLevel, unitGrammar, grammarUsed, GRAMMAR, feedbackHTML, sleep } from "./writing.js?v=20261224i";
+import { aiCheck, aiReady, aiSettings, saveAiSettings, endpoint, PROVIDERS, listModels, testAi } from "./ai-check.js?v=20261224i";
+import "./speaking.js?v=20261224i";
+import { metricsLine } from "./transcribe.js?v=20261224i";
+import { startHero, stopHero, syncHero, sectionIcon, sectionLine, taskGoals } from "./hero.js?v=20261224i";
+import { gameIndex } from "./game.js?v=20261224i";
+import { viewHeroes, heroHandlers, heroTalentClick, refreshHeroes, ensureGameIndex } from "./hero-teacher.js?v=20261224i";
 
 const $ = (s) => document.querySelector(s);
 const ls = {
@@ -45,6 +46,7 @@ const TOOLS = [
   { id: "access", icon: ICON.unlock, title: "Access & results", sub: "Open units, release results" },
   { id: "works", icon: ICON.edit, title: "Student work", sub: "Answers, open-answer marking" },
   { id: "tests", icon: ICON.clock, title: "Tests", sub: "Timed tests: open, watch, check" },
+  { id: "checker", icon: ICON.tools, title: "Writing check", sub: "LanguageTool or AI (Groq), the key" },
   { id: "stats", icon: ICON.chart, title: "Analytics", sub: "Difficult questions, heat map" },
   { id: "heroes", icon: ICON.star, title: "Heroes", sub: "Levels, talents, speaking points, quests" },
   { id: "dates", icon: ICON.calendar, title: "Lesson dates", sub: "Done in class, set as homework" },
@@ -226,7 +228,7 @@ function render(force = false) {
   if (!force && r.unit && r.unit === T.unitId && T.unitViewKey && T.unitViewKey === unitViewKey(r)) { patchUnit(); paintGoals(); return; }
   // do not re-render while the teacher is typing a mark, comment, JSON or an answer
   const a = document.activeElement;
-  if (!force && a && $("#view").contains(a) && a.matches(".g-score,.g-comment,textarea.json,input[type=text],input:not([type]),[data-item],.th-forms input,.th-forms select")) return;
+  if (!force && a && $("#view").contains(a) && a.matches(".ai-box input,.ai-box select,.ai-box textarea,.g-score,.g-comment,textarea.json,input[type=text],input:not([type]),[data-item],.th-forms input,.th-forms select")) return;
   if (r.unit && r.unit !== T.unitId && T.units.some((u) => u.id === r.unit)) { setUnit(r.unit); return; }
   $("#wrap").classList.toggle("wide", !!r.tool && r.tool !== "content");
   T.unitViewKey = "";
@@ -240,7 +242,7 @@ function render(force = false) {
   $("#view").dataset.page = "";
   const tool = TOOLS.find((t) => t.id === r.tool);
   $("#crumb").innerHTML = `<b>Teaching tools</b> &middot; ${tool.title}`;
-  const views = { access: viewAccess, works: viewWorks, tests: viewTests, stats: viewStats, content: viewContent, groups: viewGroups, dates: viewDates,
+  const views = { access: viewAccess, works: viewWorks, tests: viewTests, stats: viewStats, content: viewContent, groups: viewGroups, dates: viewDates, checker: viewChecker,
     heroes: () => pageHead("Teaching tools", "Heroes", group() ? `Group ${esc(group().name)}` : "") + viewHeroes({ gid: T.gid, students: T.students, group: group(), units: T.units, render, selected: viewWho() }) };
   const h = views[r.tool]();
   // the tests page is refreshed every few seconds: nothing new, nothing redrawn (a recording may be playing)
@@ -279,6 +281,7 @@ function viewUnit(r) {
     + renderBlocks(blocks, (ex) => ({
       key: d.keys[ex.id] || {}, readOnly: false,
       answers: shownAnswers(u.id, ex.id), speech: shownAnswers(u.id, "_speech")[ex.id], auto: marksFor(ex, shownAnswers(u.id, ex.id), d.keys[ex.id]), noScore: true,
+      itemExtra: studentFeedback(u.id, ex.id),
       tag: ex.check === "teacher" ? (isManual(ex) ? "Writing check by the teacher" : "Checked by the teacher") : "",
       before: (!g ? "" : ex.check !== "teacher" ? `<div class="ex-bar">${exDates(u, ex, g)}</div>` : isManual(ex) ? writingBar(u, ex, g) : exerciseBar(u, ex, g)) + (ex.old ? "" : goalSlot(ex.id)),
     }), secNo(u, i + 1), {
@@ -341,6 +344,12 @@ function shownAnswers(unitId, exId) {
   const sub = who === "me" ? null : T.subs.find((s) => s.uid === who);
   return { ...(sub?.answers?.[exId] || {}), ...(T.practice[practiceKey(unitId)]?.[exId] || {}) };
 }
+// the writing feedback the chosen student sees under the text (nothing while it is hidden from the group)
+function studentFeedback(unitId, exId) {
+  const r = T.exr?.[viewWho()], fb = r?.feedback?.[exId];
+  if (!fb || r.unitId !== unitId || !(group()?.feedbackEx?.[unitId] || []).includes(exId)) return null;
+  return (itemId) => feedbackHTML(fb[itemId], { checkedAt: fmtTime(r.feedbackAt?.[exId]), teacher: true });
+}
 // green / red for the items that have an answer (the key is shown next to them anyway)
 function marksFor(ex, answers, key) {
   if (!isAuto(ex)) return undefined;
@@ -373,7 +382,8 @@ function unitViewKey(r) {
   const who = viewWho();
   return JSON.stringify([u.id, r.section || "", T.gid, u.status, (u.sections || []).map((s) => s.status || ""), who,
     T.students.map((s) => s.uid + ":" + s.name), !!g?.openUnits?.includes(u.id), !!g?.releasedUnits?.includes(u.id),
-    g?.releasedEx?.[u.id] || [], g?.feedbackEx?.[u.id] || [], g?.openSections?.[u.id] || []]);
+    g?.releasedEx?.[u.id] || [], g?.feedbackEx?.[u.id] || [], g?.openSections?.[u.id] || [],
+    T.exr?.[who]?.unitId === u.id ? T.exr[who].feedbackAt || {} : {}]);
 }
 function patchUnit() {
   const d = T.unitData[T.unitId];
@@ -535,7 +545,8 @@ function writingBar(u, ex, g) {
   const done = (g.feedbackEx?.[u.id] || []).includes(ex.id);
   return `<div class="ex-bar"><span>Group <b>${esc(g.name)}</b>: <span class="pill ${done ? "on" : "off"}">${done ? "feedback shown" : "not checked yet"}</span></span>
     <span class="sp" style="flex:1"></span>
-    <span id="wcheck-progress" class="muted"></span>
+    <span class="muted" data-wprog="${esc(ex.id)}"></span>
+    <a class="pill ${aiReady() ? "on" : "off"}" href="#tools/checker" title="Change it in Teaching tools, Writing check">${aiReady() ? `AI · ${esc(endpoint().name)}` : "LanguageTool"}</a>
     <button class="btn small good" data-act="check-writing" data-unit="${esc(u.id)}" data-ex="${esc(ex.id)}" ${g.openUnits.includes(u.id) ? "" : "disabled"}>${done ? "Check again" : "Check the writing now"}</button>
     ${done ? `<button class="btn small danger" data-act="hide-writing" data-unit="${esc(u.id)}" data-ex="${esc(ex.id)}">Hide feedback</button>` : ""}
     ${exDates(u, ex, g)}</div>`;
@@ -547,32 +558,29 @@ async function checkWriting(gid, unitId, exId) {
     const ex = exercisesOf(content).find((e) => e.id === exId);
     const subs = (await getDocs(query(collection(db, "submissions"), where("groupId", "==", gid), where("unitId", "==", unitId)))).docs.map((d) => d.data())
       .filter((s) => Object.values(s.answers?.[exId] || {}).some((v) => String(v).trim()));
-    if (!confirm(`Check the writing in “${ex.title}”?\nStudents with answers: ${subs.length}.\nThe texts are sent to LanguageTool for the grammar check (about 3 seconds per student). Students will see the feedback and can correct their texts.`)) return;
+    const eng = endpoint();
+    if (!confirm(`Check the writing in “${ex.title}”?\nStudents with answers: ${subs.length}.\n`
+      + (aiReady() ? `The texts (without names) are sent to ${eng.name}. If it does not answer, they are sent to LanguageTool.`
+                   : "The texts (without names) are sent to LanguageTool for the grammar check (about 3 seconds per student).")
+      + "\nStudents will see the feedback and can correct their texts.")) return;
     const V = await loadVocab();
     // a series or a film: count only the words of the episode with this exercise, not the whole module
     const watch = isWatch(T.units.find((x) => x.id === unitId));
     const scope = watch ? { sections: content.sections.filter((s) => (s.blocks || []).some((b) => b.id === exId)) } : content;
-    const phrases = unitVocabulary(scope);
-    const gram = unitGrammar(scope);
-    let n = 0, ltFailed = 0;
+    const voc = taskVocabulary(scope, ex);
+    if (watch) voc.scope = "episode";
+    const gram = ex.grammar?.length ? ex.grammar.filter((id) => GRAMMAR[id]) : unitGrammar(scope);
+    let n = 0, ltFailed = 0, aiFailed = 0, aiError = "";
     for (const s of subs) {
       n++;
-      const prog = document.querySelector("#wcheck-progress");
+      const prog = document.querySelector(`[data-wprog="${CSS.escape(exId)}"]`);
       if (prog) prog.textContent = `Checking ${n} of ${subs.length}…`;
-      const texts = s.answers[exId] || {};
-      let issues = {}, grammarError = false;
-      try { issues = await grammarCheck(texts); } catch (e) { console.warn(e); grammarError = true; ltFailed++; }
-      const fb = {};
-      for (const it of ex.items || []) {
-        const text = String(texts[it.id] || "");
-        if (!text.trim()) continue;
-        fb[it.id] = { text, issues: issues[it.id] || [], grammarError, vocab: vocabProfile(text, V, phrases), unitTotal: phrases.length, scope: watch ? "episode" : "unit" };
-        if (gram.length) {
-          const used = grammarUsed(text, gram);
-          Object.assign(fb[it.id], { grammar: used, grammarTotal: gram.length,
-            grammarMissing: gram.filter((g) => !used.some((u) => u.id === g)).map((g) => GRAMMAR[g].label) });
-        }
-      }
+      const known = new Set((ex.items || []).map((it) => it.id));
+      const texts = Object.fromEntries(Object.entries(s.answers[exId] || {}).filter(([id]) => known.has(id)));
+      const res = await checkTexts(texts, { ex, V, voc, gram });
+      const fb = res.items;
+      if (res.aiError) { aiFailed++; aiError = res.aiError; }
+      if (res.ltFailed) ltFailed++;
       // a text changed after the previous check counts as an improved one (the game gives XP for it)
       const old = (await getDoc(doc(db, "exerciseResults", subId(unitId, s.uid)))).data() || {};
       const improved = Object.entries(old.feedback?.[exId] || {}).some(([id, f]) => fb[id] && norm(f.text) !== norm(fb[id].text));
@@ -581,11 +589,126 @@ async function checkWriting(gid, unitId, exId) {
         feedback: { [exId]: fb }, feedbackAt: { [exId]: serverTimestamp() },
         ...(improved ? { rev: { [exId]: (Number(old.rev?.[exId]) || 0) + 1 } } : {}),
       }, { merge: true });
-      if (n < subs.length && !grammarError) await sleep(3200);   // LanguageTool: at most 20 requests a minute
+      // the free services allow only a few requests a minute (LanguageTool: 20)
+      if (n < subs.length && !res.ltFailed) await sleep(res.engine === "ai" ? eng.delay : 3200);
     }
     await updateDoc(doc(db, "groups", gid), { [`feedbackEx.${unitId}`]: arrayUnion(exId) });
-    toast(ltFailed ? `Done. The grammar check was not available for ${ltFailed} of ${subs.length}; the vocabulary check worked.` : `Done: ${subs.length} texts checked. Students can see the feedback now.`, 7000);
+    toast((ltFailed ? `Done. The grammar check was not available for ${ltFailed} of ${subs.length}; the vocabulary check worked.` : `Done: ${subs.length} texts checked. Students can see the feedback now.`)
+      + (aiFailed ? ` AI did not answer for ${aiFailed} of ${subs.length} (${aiError}).` : ""), aiFailed ? 12000 : 7000);
   });
+}
+
+// One student's answers to one exercise. Grammar: AI if the teacher has switched it on (Writing check), otherwise, or if the
+// AI does not answer, LanguageTool. The vocabulary level, phrases and unit grammar are always counted in this browser.
+// Returns {items: {itemId: feedback}, engine, aiError, ltFailed}.
+async function checkTexts(texts, { ex, V, voc, gram }) {
+  const clean = Object.fromEntries(Object.entries(texts).map(([id, t]) => [id, String(t || "")]).filter(([, t]) => t.trim()));
+  let ai = null, aiError = "", issues = {}, ltFailed = false;
+  if (aiReady()) {
+    const plain = (h) => String(h || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+    const prompts = Object.fromEntries((ex.items || []).filter((it) => clean[it.id] && plain(it.text)).map((it) => [it.id, plain(it.text)]));
+    const task = `${ex.title || ""}. ${ex.rubric || ""}${ex.minWords ? ` At least ${ex.minWords} words.` : ""}`
+      + (Object.keys(prompts).length ? ` ITEM PROMPTS (for a translation this is the sentence to translate: check that the meaning is kept): ${JSON.stringify(prompts)}` : "");
+    try { ai = await aiCheck(clean, { task, grammar: gram.map((id) => ({ id, label: GRAMMAR[id].label })), speaking: !!ex.transcript }); }
+    catch (e) { console.warn("AI check", e); aiError = e.message || "no answer"; }
+  }
+  if (!ai) {
+    try { issues = await grammarCheck(clean); } catch (e) { console.warn(e); ltFailed = true; }
+    // a transcript of a recording: the commas, capital letters and spelling are the computer's, not the student's
+    if (ex.transcript) for (const id of Object.keys(issues)) issues[id] = issues[id].filter((x) => !["misspelling", "typographical", "whitespace"].includes(x.type) && !/punctuation|capitali[sz]ation|typography/i.test(x.category));
+  }
+  const items = {};
+  for (const [id, text] of Object.entries(clean)) {
+    const vocab = vocabProfile(text, V, voc.phrases);
+    items[id] = { text, issues: (ai ? ai[id]?.issues : issues[id]) || [], grammarError: ltFailed, vocab, level: textLevel(vocab.counts),
+      unitTotal: voc.phrases.length, scope: voc.scope,
+      engine: ai ? "ai" : "languagetool", engineName: ai ? endpoint().name : "",
+      comment: ai?.[id]?.comment || "", aiLevel: ai?.[id]?.level || "", target: ai?.[id]?.target || [] };
+    const used = gram.length ? grammarUsed(text, gram) : [];
+    items[id].grammar = used;
+    items[id].grammarTotal = gram.length;
+    items[id].grammarMissing = gram.filter((g) => !used.some((u) => u.id === g)).map((g) => GRAMMAR[g].label);
+  }
+  return { items, engine: ai ? "ai" : "languagetool", aiError, ltFailed };
+}
+
+// ================================================================== Writing check: which checker, the key, a place to try it
+function viewChecker() {
+  const s = aiSettings(), P = PROVIDERS[s.provider] || PROVIDERS.custom, ep = endpoint(s);
+  const units = T.units.filter((u) => u.status !== "soon" && !isWatch(u));
+  const tu = units.find((u) => u.id === T.tryUnit) || units.find((u) => u.id === T.unitId) || units[0];
+  return pageHead("Teaching tools", "Writing check", "What happens when you click “Check the writing now” above a writing task.") + `
+  <div class="box ai-box">
+    <h3>Who looks for the mistakes</h3>
+    <label class="ai-opt"><input type="radio" name="ai-on" value="0" ${s.on ? "" : "checked"}><span><b>LanguageTool.</b> Free, no key. Finds spelling and common grammar mistakes, but misses many mistakes in word use.</span></label>
+    <label class="ai-opt"><input type="radio" name="ai-on" value="1" ${s.on ? "checked" : ""}><span><b>AI with your own key (Groq).</b> Finds more mistakes, explains them and writes a short comment for the student. If it does not answer, LanguageTool is used.</span></label>
+    ${s.on ? `<div class="ai-fields">
+        <label>Service <select id="ai-provider">${Object.entries(PROVIDERS).map(([k, p]) => `<option value="${k}" ${k === s.provider ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
+        <label class="grow">API key <input id="ai-key" type="password" autocomplete="off" value="${esc(s.key)}" placeholder="Paste your key"></label>
+        <label>Model <input id="ai-model" list="ai-model-list" value="${esc(s.model || P.model)}"><datalist id="ai-model-list"></datalist></label>
+        ${s.provider === "custom" ? `<label class="grow">Address <input id="ai-base" value="${esc(s.base)}" placeholder="https://…/v1"></label>` : ""}
+      </div>
+      <p class="muted">${esc(P.note)}${P.keys ? ` Get a key: <a href="${esc(P.keys)}" target="_blank" rel="noopener">${esc(P.keys.replace(/^https:\/\//, ""))}</a>.` : ""}</p>
+      <div class="row"><button class="btn small primary" data-act="ai-test">Test the key</button><button class="btn small" data-act="ai-models">Show the models</button>${s.key ? `<button class="btn small danger" data-act="ai-forget">Delete the key</button>` : ""}
+        <span id="ai-status" class="muted">${aiReady(s) ? `Switched on: ${esc(ep.name)}, ${esc(ep.model)}` : "There is no key yet, so LanguageTool is used."}</span></div>
+      <p class="muted">The key is kept only in this browser: not in the course database and not on GitHub. Your other courses on the same site address use the same key and the same settings here.</p>` : ""}
+    <p class="muted"><b>What is sent:</b> the student's text and, for AI, the task. Names and email addresses are not sent, unless a student writes them in the text. The vocabulary level (CEFR), the phrases and the unit grammar are counted in this browser.</p>
+  </div>
+  <div class="box ai-box">
+    <h3>Try it</h3>
+    ${units.length ? `<label>Phrases and grammar of <select id="try-unit">${units.map((u) => `<option value="${esc(u.id)}" ${u === tu ? "selected" : ""}>${esc(`${unitLbl(u)} · ${u.title}`)}</option>`).join("")}</select></label>` : ""}
+    <textarea id="try-text" placeholder="Paste any text in English. Nothing is saved and students do not see it.">${esc(T.tryText || "")}</textarea>
+    <div class="row"><button class="btn small primary" data-act="try-check">Check</button><span id="try-status" class="muted"></span></div>
+    <div id="try-out">${T.tryOut || ""}</div>
+  </div>`;
+}
+function readAiForm() {
+  const s = aiSettings(), provider = $("#ai-provider")?.value || s.provider, changed = provider !== s.provider;
+  return { ...s, provider, on: document.querySelector('input[name="ai-on"]:checked')?.value === "1",
+    // each service has its own key and model: the key of one is never sent to another
+    keys: { ...s.keys, [s.provider]: ($("#ai-key")?.value ?? s.key).trim() },
+    key: changed ? s.keys?.[provider] || "" : ($("#ai-key")?.value ?? s.key).trim(),
+    model: changed ? "" : ($("#ai-model")?.value ?? s.model).trim(), base: changed ? "" : ($("#ai-base")?.value ?? s.base).trim() };
+}
+document.addEventListener("change", (e) => {
+  if (!e.target.closest?.(".ai-box")) return;
+  T.tryText = $("#try-text")?.value ?? T.tryText;
+  if (e.target.id === "try-unit") T.tryUnit = e.target.value;
+  else if (/^ai-/.test(e.target.id || e.target.name)) {
+    saveAiSettings(readAiForm());
+    // typing a key or a model redraws nothing, so a click on "Test the key" right after it is not lost
+    if (e.target.name === "ai-on" || e.target.id === "ai-provider") render(true);
+  }
+});
+async function aiButton(act) {
+  const s = readAiForm(), say = (h) => { const st = $("#ai-status"); if (st) st.innerHTML = h; };
+  saveAiSettings(s);
+  if (!s.key) return say("Paste the key first.");
+  say("Asking…");
+  try {
+    if (act === "ai-test") {
+      await testAi(s);
+      say(`<b class="tg-ok">The key works.</b> ${esc(endpoint(s).name)}, ${esc(endpoint(s).model)}`);
+    } else {
+      const list = await listModels(s), dl = $("#ai-model-list");
+      if (dl) dl.innerHTML = list.map((m) => `<option value="${esc(m)}">`).join("");
+      say(`${list.length} models. Click the Model field to choose one.`);
+    }
+  } catch (e) { say(`<span class="tg-bad">${esc(e.message)}</span>`); }
+}
+async function tryCheck() {
+  const say = (t) => { const st = $("#try-status"); if (st) st.textContent = t; };
+  T.tryText = $("#try-text")?.value || "";
+  if (!T.tryText.trim()) return say("Paste a text first.");
+  say("Checking…");
+  try {
+    const V = await loadVocab(), id = $("#try-unit")?.value;
+    const content = id ? (await loadUnitData(id)).content : null;
+    const res = await checkTexts({ 1: T.tryText }, { ex: { title: "Free writing", items: [{ id: "1" }] }, V, voc: taskVocabulary(content, null), gram: unitGrammar(content) });
+    T.tryOut = (res.aiError ? `<p class="tg-bad">AI did not answer (${esc(res.aiError)}), so LanguageTool was used.</p>` : "") + feedbackHTML(res.items[1], { teacher: true });
+    const out = $("#try-out"); if (out) out.innerHTML = T.tryOut;
+    say(res.ltFailed ? "" : `Checked by ${res.engine === "ai" ? endpoint().name : "LanguageTool"}`);
+  } catch (e) { say("Error: " + (e.message || e)); }
 }
 
 function accessBar(u, g, secId) {
@@ -699,6 +822,10 @@ document.addEventListener("click", (e) => {
     "date-page": () => datePage(u, b.dataset.sec, b.dataset.kind),
     "check-ex": () => checkExercise(T.gid, u, b.dataset.ex),
     "check-writing": () => checkWriting(T.gid, u, b.dataset.ex),
+    "ai-test": () => aiButton("ai-test"),
+    "ai-models": () => aiButton("ai-models"),
+    "ai-forget": () => { saveAiSettings({ ...aiSettings(), key: "", keys: {}, on: false }); T.tryOut = ""; render(true); },
+    "try-check": () => tryCheck(),
     "hide-writing": () => guard(async () => updateDoc(doc(db, "groups", T.gid), { [`feedbackEx.${u}`]: arrayRemove(b.dataset.ex) })),
     "uncheck-ex": () => guard(async () => {
       if (!confirm("Hide the results of this exercise from the students? They will be able to change their answers again.")) return;
@@ -817,7 +944,7 @@ function studentDetail(uid, data) {
       auto: isAuto(ex) ? auto.items[ex.id] : undefined,
       manual: r?.manual?.[ex.id],
       grading: isManual(ex) && !ex.old,
-      itemExtra: T.exr?.[uid]?.feedback?.[ex.id] ? (itemId) => feedbackHTML(T.exr[uid].feedback[ex.id][itemId], { checkedAt: fmtTime(T.exr[uid].feedbackAt?.[ex.id]) }) : null,
+      itemExtra: T.exr?.[uid]?.feedback?.[ex.id] ? (itemId) => feedbackHTML(T.exr[uid].feedback[ex.id][itemId], { checkedAt: fmtTime(T.exr[uid].feedbackAt?.[ex.id]), teacher: true }) : null,
     })).join("");
   }).join("");
   return `<div class="box">
