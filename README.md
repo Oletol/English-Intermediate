@@ -147,7 +147,7 @@
 
 ## Unit 2, Travel and Holiday
 
-- Каждый раздел собирает свой скрипт `content-private/build/u2_<номер>_<раздел>.py` и меняет только этот раздел: Warming-up – `u2_1_warmup.py`, Reading – `u2_2_reading.py`, Vocabulary – `u2_3_vocabulary.py`, Vocabulary Plus – `u2_4_vocabulary2.py`, Grammar in use (прошедшие времена) – `u2_5_grammar1.py`, Grammar in use (модальные глаголы) – `u2_6_grammar2.py` (общее – `_u2.py`).
+- Каждый раздел собирает свой скрипт `content-private/build/u2_<номер>_<раздел>.py` и меняет только этот раздел: Warming-up – `u2_1_warmup.py`, Reading – `u2_2_reading.py`, Vocabulary – `u2_3_vocabulary.py`, Vocabulary Plus – `u2_4_vocabulary2.py`, Grammar in use (прошедшие времена) – `u2_5_grammar1.py`, Grammar in use (модальные глаголы) – `u2_6_grammar2.py`, Listening – `u2_7_listening.py` (тексты записей – `u2_scripts.py`, озвучка – `make_audio_u2.py`, файлы – `docs/media/u2/`, сценарий для ElevenLabs – `content-private/u2-listening-script.md`), Speaking – `u2_8_speaking.py` (картинки `docs/media/u2/speak-1..6.jpg`, описания и запросы – `u2_pictures.py`; пока файла нет, стоит описание, потом запустить скрипт снова), Writing – `u2_9_writing.py`, Supplementary Reading – `u2_10_supplementary.py`, итоговый тест – `u2_11_test.py` (запись – `u2_test_script.py`, `docs/media/u2/u2-test-listening.mp3`, сценарий – `content-private/u2-test-listening-script.md`) (общее – `_u2.py`).
   После него запускать `check_choices.py`. Формат экзамена (B2 First, C1 Advanced) указан в задании, если он там есть.
 - Транскрипция новых карточек стоит в самой карточке (поле `ipa`), поэтому сайт обновлять не нужно, достаточно импорта `course.json`.
 
