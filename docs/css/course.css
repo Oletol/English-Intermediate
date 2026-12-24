@@ -401,6 +401,14 @@ body.teacher .stem{color:var(--plum)}
 .rule .rule-h{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-weight:700;font-size:17px;color:var(--navy);margin:0 0 8px}
 .rule .rule-tag{font-family:var(--sans);font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;background:var(--navy);color:#fff;border-radius:4px;padding:3px 8px}
 body.teacher .rule .rule-tag{background:var(--plum)}
+summary.rule-h{cursor:pointer;list-style:none;margin:0!important;padding:14px 18px;border-radius:var(--r);flex-wrap:wrap}
+details.rule{padding:0}
+details.rule>.rule-b{padding:0 18px 8px}
+summary.rule-h::-webkit-details-marker{display:none}
+summary.rule-h::after{content:"Show ▾";margin-left:auto;font-size:13px;font-weight:650;color:var(--ink2);white-space:nowrap}
+details.rule[open]>summary.rule-h::after{content:"Hide ▴"}
+summary.rule-h:hover{background:#e9f1fb}
+summary.rule-h:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 .rule .rule-b p{margin:0 0 9px}
 .rule .rule-b ul{margin:0 0 10px;padding-left:20px}
 .rule .rule-b li{margin-bottom:5px}

@@ -1,7 +1,7 @@
 // How the hero, the equipment and the talent tree are drawn. Used by the student page and the Teacher's Edition.
-import { esc } from "./common.js?v=20261224g";
-import { HEROES, SCHOOLS, TALENTS, RANKS, ROMAN, PASS, XP, POINTS_PER_LEVEL, POINTS_PER_GUARDIAN, CHAPTER_PART, RELICS, SLOTS, TIERS, ITEMS, ITEM, SCENES, MOUNTS, PORTRAIT_LEVELS, PLACES, GUARDIANS, GROWN } from "./game-config.js?v=20261224g";
-import { talentState, priceOf, levelFor, canBuy, petGrows } from "./game.js?v=20261224g";
+import { esc } from "./common.js?v=20261224h";
+import { HEROES, SCHOOLS, TALENTS, RANKS, ROMAN, PASS, XP, POINTS_PER_LEVEL, POINTS_PER_GUARDIAN, CHAPTER_PART, RELICS, SLOTS, TIERS, ITEMS, ITEM, SCENES, MOUNTS, PORTRAIT_LEVELS, PLACES, GUARDIANS, GROWN } from "./game-config.js?v=20261224h";
+import { talentState, priceOf, levelFor, canBuy, petGrows } from "./game.js?v=20261224h";
 
 const IMG = "img/game/";
 const url = (n) => new URL(`${IMG}${n}.webp`, document.baseURI).href;

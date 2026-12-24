@@ -1,7 +1,7 @@
 // Общие функции: отрисовка упражнений, автопроверка, подсчёт баллов.
 // Используются и студенческой, и преподавательской страницей.
-import { metricsLine } from "./transcribe.js?v=20261224g";
-import { IPA } from "./ipa.js?v=20261224g";
+import { metricsLine } from "./transcribe.js?v=20261224h";
+import { IPA } from "./ipa.js?v=20261224h";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -191,7 +191,7 @@ export function renderBlocks(blocks, exOpts, numPrefix = "", extra = {}) {
     <p class="muted tip">${extra.oldNote || "These exercises have been replaced by harder ones. Your answers are kept here."}</p>
     ${old.map((b) => renderExercise(b, exOpts(b))).join("\n")}</details>`;
   return (blocks || []).filter((b) => !b.old).map((b) => {
-    if (b.type === "html") return `<div class="block-html">${b.html}</div>`;
+    if (b.type === "html") return `<div class="block-html">${foldRule(b.html)}</div>`;
     if (b.type === "teacher-note") return `<div class="tnote"><div class="tn-h"><span class="tn-ic">T</span>Teaching notes</div><div class="tn-b">${b.html}</div></div>`;
     if (b.type === "flashcards") { if (b.numbered) n += 1; return renderFlashcards(b, b.numbered ? (numPrefix ? `${numPrefix}.${n}` : String(n)) : ""); }
     if (b.type === "image") return renderImages([b], b.layout);
@@ -202,6 +202,20 @@ export function renderBlocks(blocks, exOpts, numPrefix = "", extra = {}) {
     if (b.type === "speaking") return `<div class="block-spk">${speakingImpl(b, "blk-" + b.id)}</div>`;
     return "";
   }).join("\n") + oldHTML;
+}
+
+// A box with a rule (<div class="rule"><div class="rule-h">title</div><div class="rule-b">text</div></div>) is closed
+// at first and opens when somebody clicks its title.
+function foldRule(html) {
+  const m = /^\s*<div class="rule">\s*<div class="rule-h">([\s\S]*?)<\/div>\s*<div class="rule-b">([\s\S]*)<\/div>\s*<\/div>\s*$/.exec(html);
+  return m ? `<details class="rule"><summary class="rule-h">${m[1]}</summary><div class="rule-b">${m[2]}</div></details>` : html;
+}
+// draws a page again and leaves the rules (and other folded parts) that are open on it open
+export function keepOpen(root, draw) {
+  const name = (d) => d.querySelector("summary")?.textContent;
+  const open = new Set([...root.querySelectorAll("details[open]")].map(name));
+  draw();
+  if (open.size) root.querySelectorAll("details").forEach((d) => { if (open.has(name(d))) d.open = true; });
 }
 
 function renderTalk(b, o = {}) {

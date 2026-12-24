@@ -4,21 +4,21 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, orderBy,
   writeBatch, arrayUnion, arrayRemove, serverTimestamp,
-} from "./fb.js?v=20261224g";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261224g";
+} from "./fb.js?v=20261224h";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261224h";
 import {
   esc, renderBlocks, renderExercise, exercisesOf, isAuto, gradeAuto, buildResult, keyText, norm,
   fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, KIND_LABEL, isTeacherChecked, gradeExercise, wireFlashcards, isManual,
   ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor, readInput, countWords,
-  currentExercises, hasAnswers, talksOf, talkDone, shortDay,
-} from "./common.js?v=20261224g";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224g";
-import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, unitGrammar, grammarUsed, GRAMMAR, feedbackHTML, sleep } from "./writing.js?v=20261224g";
-import "./speaking.js?v=20261224g";
-import { metricsLine } from "./transcribe.js?v=20261224g";
-import { startHero, stopHero, syncHero, sectionIcon, sectionLine, taskGoals } from "./hero.js?v=20261224g";
-import { gameIndex } from "./game.js?v=20261224g";
-import { viewHeroes, heroHandlers, heroTalentClick, refreshHeroes, ensureGameIndex } from "./hero-teacher.js?v=20261224g";
+  currentExercises, hasAnswers, talksOf, talkDone, shortDay, keepOpen,
+} from "./common.js?v=20261224h";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224h";
+import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, unitGrammar, grammarUsed, GRAMMAR, feedbackHTML, sleep } from "./writing.js?v=20261224h";
+import "./speaking.js?v=20261224h";
+import { metricsLine } from "./transcribe.js?v=20261224h";
+import { startHero, stopHero, syncHero, sectionIcon, sectionLine, taskGoals } from "./hero.js?v=20261224h";
+import { gameIndex } from "./game.js?v=20261224h";
+import { viewHeroes, heroHandlers, heroTalentClick, refreshHeroes, ensureGameIndex } from "./hero-teacher.js?v=20261224h";
 
 const $ = (s) => document.querySelector(s);
 const ls = {
@@ -230,7 +230,14 @@ function render(force = false) {
   if (r.unit && r.unit !== T.unitId && T.units.some((u) => u.id === r.unit)) { setUnit(r.unit); return; }
   $("#wrap").classList.toggle("wide", !!r.tool && r.tool !== "content");
   T.unitViewKey = "";
-  if (r.unit) { $("#view").innerHTML = viewUnit(r); T.unitViewKey = unitViewKey(r); paintGoals(); return; }
+  if (r.unit) {
+    const draw = () => { $("#view").innerHTML = viewUnit(r); }, page = `${r.unit}/${r.section}`;
+    // the same page after a check or a new date: the opened rules stay open
+    if ($("#view").dataset.page === page) keepOpen($("#view"), draw); else draw();
+    $("#view").dataset.page = page;
+    T.unitViewKey = unitViewKey(r); paintGoals(); return;
+  }
+  $("#view").dataset.page = "";
   const tool = TOOLS.find((t) => t.id === r.tool);
   $("#crumb").innerHTML = `<b>Teaching tools</b> &middot; ${tool.title}`;
   const views = { access: viewAccess, works: viewWorks, tests: viewTests, stats: viewStats, content: viewContent, groups: viewGroups, dates: viewDates,
