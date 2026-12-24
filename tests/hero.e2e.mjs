@@ -72,9 +72,16 @@ await s.goto(`${BASE}/index.html#u1/grammar1`); await s.waitForSelector(".hero-t
 assert.match(await s.textContent(".hero-toast"), /\+\d+ XP\d+ more exercises to (Rune Craft|Time Weaver) I$/, "сообщение при входе"); await shot(s, "1b-award");
 step("Герой в шапке и таланты разделов");
 assert.match(await s.textContent("#hero-chip"), /Level 1/);
-assert.match(await s.textContent("#sec-talents"), /Rune Craft1 \/ 16 to Rune Craft I/);
+assert.match(await s.textContent("#sec-talents"), /Rune Craft1 \/ 14 to Rune Craft I/);
 assert.equal(await s.getAttribute('#unit-nav a[href="#u1/grammar1"] .skill-ic', "title"), "Rune Craft: grammar");
 assert.equal(await s.getAttribute('#unit-nav a[href="#u1/speaking"] .skill-ic', "title"), "Silver Tongue: speaking");
+step("Строка над упражнением: навык, опыт, дата домашнего задания");
+const goal = (id) => s.textContent(`[data-goal="${id}"]`);
+assert.match(await goal(exs[0].id), /Time Weaver tenses\+\d+ XP$/); assert.match(await goal(exs[1].id), /Time Weaver tensesup to \d+ XP$/);
+await t.evaluate((id) => { const d = JSON.parse(localStorage.getItem("mock:db")); d["groups/ANNA"].dates = { u1: { [id]: { set: "2026-12-24" } } }; localStorage.setItem("mock:db", JSON.stringify(d)); }, exs[1].id);
+await s.reload(); await s.waitForFunction((id) => /Homework set 24 Dec/.test(document.querySelector(`[data-goal="${id}"]`)?.textContent), exs[1].id);
+await s.waitForTimeout(900); await s.screenshot({ path: `${SHOTS}/1c-goal.png` }); await s.locator(`#ex-${exs[1].id}`).scrollIntoViewIfNeeded(); await s.screenshot({ path: `${SHOTS}/1d-goal.png` });
+await s.setViewportSize({ width: 390, height: 844 }); await s.waitForTimeout(600); await s.locator(`[data-goal="${exs[1].id}"]`).scrollIntoViewIfNeeded(); await s.screenshot({ path: `${SHOTS}/1e-goal.png` }); await s.setViewportSize({ width: 1440, height: 950 });
 await s.click("#hero-chip"); await s.waitForSelector(".characterName");
 for (const ex of exs.slice(1)) await checkOne(ex);
 await s.waitForSelector(".hero-toast.big", { timeout: 5000 }); assert.match(await s.textContent(".hero-toast.big"), /^2Level 2!.*Chapter complete: Grammar in use/, "щит с уровнем и пройденная глава"); await shot(s, "2-level-up");

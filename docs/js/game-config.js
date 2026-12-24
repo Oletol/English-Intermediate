@@ -29,34 +29,34 @@ export const HEROES = {
 // completes the number of tasks (goals, for ranks 1, 2 and 3). It also costs a talent point.
 // A closed exercise counts as completed when at least PASS of its answers are correct.
 // xp / gold: which activity gets a bonus (rate per rank).
-export const TALENT_LEVELS = { root: [3, 8, 15], fork: [6, 12, 19] };
+export const TALENT_LEVELS = { root: [3, 11, 20], fork: [6, 15, 24] };
 export const PASS = .6;
 // icon: the place in talents.webp, 3 in a row; one row for each school
 export const SCHOOLS = [
   { id: "vocab", name: "Word Hoard", skill: "Vocabulary", icon: 0, color: "#75c6ff", nodes: [
-    { key: "vocab", name: "Word Hoard", icon: 0, what: "Completed vocabulary exercises", metric: "ex:vocab", goals: [20, 75, 190], xp: "vocab", rate: .05 },
-    { key: "phrases", name: "Phrase Hunter", icon: 1, what: "Completed exercises with phrases and phrasal verbs", metric: "ex:vocab.phrases", goals: [25, 65, 150], xp: "vocab.phrases", rate: .1 },
-    { key: "forms", name: "Wordsmith", icon: 2, what: "Completed exercises on word formation, synonyms and opposites", metric: "ex:vocab.forms", goals: [12, 35, 80], gold: "vocab", rate: .1 }] },
+    { key: "vocab", name: "Word Hoard", icon: 0, what: "Completed vocabulary exercises", metric: "ex:vocab", goals: [20, 110, 240], xp: "vocab", rate: .05 },
+    { key: "phrases", name: "Phrase Hunter", icon: 1, what: "Completed exercises with phrases and phrasal verbs", metric: "ex:vocab.phrases", goals: [10, 35, 75], xp: "vocab.phrases", rate: .1 },
+    { key: "forms", name: "Wordsmith", icon: 2, what: "Completed exercises on word formation, synonyms and opposites", metric: "ex:vocab.forms", goals: [10, 30, 65], gold: "vocab", rate: .1 }] },
   { id: "grammar", name: "Rune Craft", skill: "Grammar", icon: 3, color: "#ffb86b", nodes: [
-    { key: "grammar", name: "Rune Craft", icon: 3, what: "Completed grammar exercises", metric: "ex:grammar", goals: [16, 55, 140], xp: "grammar", rate: .05 },
-    { key: "tenses", name: "Time Weaver", icon: 4, what: "Completed exercises on tenses", metric: "ex:grammar.tenses", goals: [14, 38, 90], xp: "grammar.tenses", rate: .1 },
-    { key: "patterns", name: "Pattern Keeper", icon: 5, what: "Completed exercises on other structures", metric: "ex:grammar.patterns", goals: [14, 38, 90], gold: "grammar", rate: .1 }] },
+    { key: "grammar", name: "Rune Craft", icon: 3, what: "Completed grammar exercises", metric: "ex:grammar", goals: [14, 60, 130], xp: "grammar", rate: .05 },
+    { key: "tenses", name: "Time Weaver", icon: 4, what: "Completed exercises on tenses", metric: "ex:grammar.tenses", goals: [9, 32, 68], xp: "grammar.tenses", rate: .1 },
+    { key: "patterns", name: "Pattern Keeper", icon: 5, what: "Completed exercises on other structures", metric: "ex:grammar.patterns", goals: [9, 32, 68], gold: "grammar", rate: .1 }] },
   { id: "reading", name: "Between the Lines", skill: "Reading and stories", icon: 6, color: "#7fe0c3", nodes: [
-    { key: "reading", name: "Between the Lines", icon: 6, what: "Completed exercises on texts, recordings and stories", metric: "ex:reading", goals: [14, 45, 120], xp: "reading", rate: .05 },
-    { key: "detail", name: "Truth Seeker", icon: 7, what: "Completed exercises on texts", metric: "ex:reading.detail", goals: [10, 30, 75], xp: "reading.detail", rate: .1 },
-    { key: "story", name: "Story Tracker", icon: 8, what: "Completed exercises on films, episodes and recordings", metric: "ex:reading.story", goals: [14, 38, 90], gold: "reading", rate: .1 }] },
+    { key: "reading", name: "Between the Lines", icon: 6, what: "Completed exercises on texts, recordings and stories", metric: "ex:reading", goals: [10, 45, 95], xp: "reading", rate: .05 },
+    { key: "detail", name: "Truth Seeker", icon: 7, what: "Completed exercises on texts", metric: "ex:reading.detail", goals: [8, 28, 56], xp: "reading.detail", rate: .1 },
+    { key: "story", name: "Story Tracker", icon: 8, what: "Completed exercises on films, episodes and recordings", metric: "ex:reading.story", goals: [6, 20, 42], gold: "reading", rate: .1 }] },
   { id: "writing", name: "Golden Quill", skill: "Writing", icon: 9, color: "#de92ff", nodes: [
-    { key: "writing", name: "Golden Quill", icon: 9, what: "Texts checked by your teacher", metric: "texts", goals: [4, 13, 32], xp: "writing", rate: .05 },
-    { key: "bard", name: "Bard", icon: 10, what: "Words in your checked texts", metric: "words", goals: [1200, 3500, 8000], gold: "writing", rate: .15 },
-    { key: "polish", name: "Master Editor", icon: 11, what: "Texts improved after feedback", metric: "revisions", goals: [4, 10, 22], xp: "writing", rate: .1 }] },
+    { key: "writing", name: "Golden Quill", icon: 9, what: "Texts checked by your teacher", metric: "texts", goals: [4, 25, 55], xp: "writing", rate: .05 },
+    { key: "bard", name: "Bard", icon: 10, what: "Words in your checked texts", metric: "words", goals: [1200, 4000, 8000], gold: "writing", rate: .15 },
+    { key: "polish", name: "Master Editor", icon: 11, what: "Texts improved after feedback", metric: "revisions", goals: [4, 10, 20], xp: "writing", rate: .1 }] },
   { id: "flame", name: "Steady Flame", skill: "Consistency", icon: 12, color: "#ffd383", nodes: [
-    { key: "flame", name: "Steady Flame", icon: 12, what: "Days when you worked on the course", metric: "days", goals: [10, 38, 95], xp: "flame", rate: .05 },
-    { key: "weeks", name: "Unbroken Path", icon: 13, what: "Weeks in a row with at least one day of work", metric: "bestWeeks", goals: [6, 14, 28], gold: "flame", rate: .15 },
-    { key: "chapters", name: "Last Page", icon: 14, what: "Completed chapters", metric: "chapters", goals: [5, 14, 32], xp: "chapter", rate: .1 }] },
+    { key: "flame", name: "Steady Flame", icon: 12, what: "Days when you worked on the course", metric: "days", goals: [10, 60, 130], xp: "flame", rate: .05 },
+    { key: "weeks", name: "Unbroken Path", icon: 13, what: "Weeks in a row with at least one day of work", metric: "bestWeeks", goals: [6, 18, 36], gold: "flame", rate: .15 },
+    { key: "chapters", name: "Last Page", icon: 14, what: "Completed chapters", metric: "chapters", goals: [5, 20, 42], xp: "chapter", rate: .1 }] },
   { id: "speech", name: "Silver Tongue", skill: "Speaking", icon: 15, color: "#ff9db4", nodes: [
-    { key: "speech", name: "Silver Tongue", icon: 15, what: "Finished discussions and speaking tasks", metric: "talks", goals: [60, 200, 450], xp: "speech", rate: .05 },
-    { key: "fluency", name: "Free River", icon: 16, what: "Points for fluency from your teacher", metric: "speech:fluency", goals: [14, 40, 95], xp: "speech.fluency", rate: .1 },
-    { key: "accuracy", name: "Clear Voice", icon: 17, what: "Points for accuracy and pronunciation from your teacher", metric: "speech:accuracy", goals: [14, 40, 95], gold: "speech", rate: .15 }] },
+    { key: "speech", name: "Silver Tongue", icon: 15, what: "Finished discussions and speaking tasks", metric: "talks", goals: [60, 300, 650], xp: "speech", rate: .05 },
+    { key: "fluency", name: "Free River", icon: 16, what: "Points for fluency from your teacher", metric: "speech:fluency", goals: [14, 30, 65], xp: "speech.fluency", rate: .1 },
+    { key: "accuracy", name: "Clear Voice", icon: 17, what: "Points for accuracy and pronunciation from your teacher", metric: "speech:accuracy", goals: [14, 30, 65], gold: "speech", rate: .15 }] },
 ];
 export const TALENTS = SCHOOLS.flatMap((s) => s.nodes.map((n, i) => ({ ...n, school: s.id, parent: i ? s.nodes[0].key : null, levels: TALENT_LEVELS[i ? "fork" : "root"] })));
 export const RANKS = 3;
@@ -65,6 +65,7 @@ export const ROMAN = ["", "I", "II", "III"];
 export const METRIC_WORDS = { ex: ["exercise", "exercises"], texts: ["text", "texts"], words: ["word", "words"], revisions: ["improved text", "improved texts"],
   days: ["day", "days"], bestWeeks: ["week in a row", "weeks in a row"], chapters: ["chapter", "chapters"], talks: ["discussion", "discussions"], speech: ["speaking point", "speaking points"] };
 export const POINTS_PER_LEVEL = 1;
+export const POINTS_PER_GUARDIAN = 1;   // for each unit whose test is won
 
 // ------------------------------------------------------------------ experience
 export const XP = {
@@ -73,15 +74,16 @@ export const XP = {
   openItem: 4,      // a sentence or a short answer checked by the teacher
   text: 40,         // a text of the required length (a shorter one gets a part of it)
   revision: 15,     // the text was improved after feedback and checked again
-  chapter: 30,      // every exercise of a section is checked and at least half of the answers are given
+  chapter: 30,      // CHAPTER_PART of the exercises of a section are checked and at least half of the answers are given
   testPoint: 3, boss: 50, bossPass: .7,
   speech: 10,       // one speaking point
   discussion: 5,    // the questions after an exercise are discussed (counts when the exercise is checked)
   talk: 15,         // a speaking task is done (counts when the teacher marks the date)
 };
-// From this level to the next one. With about 500 XP a week (two lessons and homework):
-// level 5 in a month, level 10 in three months, level 20 in about ten months.
-export const levelCost = (level) => 250 + 100 * (level - 1);
+export const CHAPTER_PART = .8;
+// From this level to the next one. From level 16 the price stays the same, so a unit always brings about two levels.
+// Counted for units as big as Unit 1 and one episode with each: level 6 after one unit, 16 after five, 26 after ten.
+export const levelCost = (level) => Math.min(1700, 250 + 100 * (level - 1));
 
 export const WEEKLY = [
   { id: "days", name: "Three campfires", text: "Work on the course on 3 different days this week", target: 3, xp: 30, icon: 59 },

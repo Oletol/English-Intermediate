@@ -1,7 +1,7 @@
 // The rules of the game. No Firebase and no page here: the functions take the data and return the hero.
 // Experience is always calculated from checked work, so hiding a result or a new check corrects it.
-import { INDEX_V, SCHOOLS, TALENTS, RANKS, PASS, POINTS_PER_LEVEL, XP, levelCost, WEEKLY, STREAKS, RELICS, CHAPTER_RELICS,
-  ITEMS, ITEM, MOUNTS, PRICE, PORTRAIT_LEVELS, PLACES, PET_GROWS } from "./game-config.js?v=20261224e";
+import { INDEX_V, SCHOOLS, TALENTS, RANKS, PASS, POINTS_PER_LEVEL, POINTS_PER_GUARDIAN, CHAPTER_PART, XP, levelCost, WEEKLY, STREAKS, RELICS, CHAPTER_RELICS,
+  ITEMS, ITEM, MOUNTS, PRICE, PORTRAIT_LEVELS, PLACES, PET_GROWS } from "./game-config.js?v=20261224f";
 
 // ------------------------------------------------------------------ which talent an exercise develops
 // An exercise in course.json may say it itself: "skill": "vocab" | "grammar" | "reading" | "listening" | "writing"
@@ -52,6 +52,9 @@ export function sectionSkills(index, secId) {
   return Object.entries(n).sort((a, b) => b[1] - a[1]);
 }
 
+// the most a task can bring without the bonuses of talents; a text brings XP.revision more for an improvement
+export const maxXp = (e) => (e.talk ? (e.talk === true ? XP.talk : XP.discussion) : !e.open ? e.n * (XP.answer + XP.correct) : e.w ? XP.text : e.n * XP.openItem);
+
 // ------------------------------------------------------------------ days and weeks
 // A day is the number of days since 1 January 1970 in the student's own time zone.
 export const dayNo = (d = new Date()) => Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 86400000);
@@ -86,7 +89,7 @@ export function levelOf(xp) {
  * hero:     heroes/{uid} | null    awards: heroAwards/{uid}    activity: activity/{uid}
  */
 export function computeHero({ units = [], group = {}, exr = {}, subs = {}, results = {}, tests = {}, hero = null, awards = null, activity = null, today = dayNo() }) {
-  const xp = {}, ok = {}, answered = {}, passed = {};
+  const xp = {}, ok = {}, answered = {}, passed = {}, earned = {};   // earned: "unit/exercise" -> XP of a checked task
   const pass = (e) => { add(passed, e.s, 1); if (e.b) add(passed, `${e.s}.${e.b}`, 1); };
   const add = (o, k, n) => { if (n) o[k] = (o[k] || 0) + n; };
   const earn = (s, b, n) => { add(xp, s, n); if (b) add(xp, `${s}.${b}`, n); };
@@ -104,8 +107,8 @@ export function computeHero({ units = [], group = {}, exr = {}, subs = {}, resul
         // the mark is the student's own, so it counts when the teacher has checked the exercise or set the date
         if (!filled(answers[id]?.done)) continue;
         const own = e.talk === true;
-        if (unitDone || group.dates?.[u.id]?.[id]?.done || (!own && (relEx.includes(e.talk) || fbEx.includes(e.talk)))) { talks += 1; earn("speech", "", own ? XP.talk : XP.discussion); }
-        else { talksWaiting += 1; pending += own ? XP.talk : XP.discussion; }
+        if (unitDone || group.dates?.[u.id]?.[id]?.done || (!own && (relEx.includes(e.talk) || fbEx.includes(e.talk)))) { talks += 1; earn("speech", "", maxXp(e)); earned[`${u.id}/${id}`] = maxXp(e); }
+        else { talksWaiting += 1; pending += maxXp(e); }
         continue;
       }
       const c = (sec[e.sec] ??= { total: 0, checked: 0, items: 0, given: 0 });
@@ -145,7 +148,7 @@ export function computeHero({ units = [], group = {}, exr = {}, subs = {}, resul
           if (!e.old) c.given += list.length;
         }
       }
-      if (gain !== null) { if (!e.old) c.checked += 1; earn(e.s, e.b, gain); }
+      if (gain !== null) { if (!e.old) c.checked += 1; earn(e.s, e.b, gain); earned[`${u.id}/${id}`] = gain; }
       else if (mine.length) {
         pendingTasks += 1;
         pending += e.open ? (e.w ? Math.round(XP.text * Math.min(1, mine.reduce((a, t) => a + words(t), 0) / e.w)) : mine.length * XP.openItem)
@@ -155,7 +158,8 @@ export function computeHero({ units = [], group = {}, exr = {}, subs = {}, resul
     for (const s of u.sections || []) {
       if (s.status === "soon" || u.status === "soon" || !sec[s.id]?.total) continue;
       const c = sec[s.id], key = `${u.id}/${s.id}`;
-      const done = c.total > 0 && c.checked === c.total && c.given * 2 >= c.items;
+      c.need = Math.ceil(c.total * CHAPTER_PART);
+      const done = c.checked >= c.need && c.given * 2 >= c.items;
       if (done) add(xp, "chapter", XP.chapter);
       chapters.push({ key, unit: u.id, watch: u.track === "watch", title: s.title, subtitle: s.subtitle || "", ...c, done, relic: chapterRelic(key) });
     }
@@ -213,6 +217,7 @@ export function computeHero({ units = [], group = {}, exr = {}, subs = {}, resul
   const base = Object.entries(xp).reduce((n, [k, v]) => n + (k.includes(".") ? 0 : v), 0);
   const total = base + bonusXp;
   const lv = levelOf(total);
+  const guardians = new Set(bosses.filter((b) => b.won).map((b) => b.unit)).size;
 
   const bought = [...new Set(hero?.bought || [])].filter((k) => priceOf(k) > 0);
   const gold = Math.max(0, Math.floor(total / 2) + bonusGold - bought.reduce((n, k) => n + priceOf(k), 0));
@@ -233,8 +238,8 @@ export function computeHero({ units = [], group = {}, exr = {}, subs = {}, resul
   const portrait = Number.isInteger(hero?.portrait) && PORTRAIT_LEVELS[hero.portrait] <= lv.level ? hero.portrait : 0;
   return { hero: hero?.hero || "", xp: total, sources: xp, bonusXp, bonusGold, ...lv, gold, bought, owns, gear, skills, portrait,
     mount: MOUNTS.find((m) => m.key === hero?.mount && owns(m.key)) || null, episodes,
-    ranks, gains, metrics, spent, points: Math.max(0, POINTS_PER_LEVEL * (lv.level - 1) - spent),
-    chapters, journey, bosses, quests, weekly, streak, days: days.length, speech, talks, talksWaiting, pending, pendingTasks };
+    ranks, gains, metrics, spent, points: Math.max(0, POINTS_PER_LEVEL * (lv.level - 1) + POINTS_PER_GUARDIAN * guardians - spent),
+    chapters, journey, bosses, quests, weekly, streak, days: days.length, speech, talks, talksWaiting, pending, pendingTasks, earned };
 }
 export const priceOf = (key) => {
   const o = ITEM[key] || MOUNTS.find((m) => m.key === key);

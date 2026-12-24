@@ -256,3 +256,11 @@ a.stop:hover,a.stop:focus-visible{box-shadow:0 0 0 3px #ffe098,0 0 18px 6px #ffd
 .skill-chip b{display:block;font:500 14px/1.25 var(--serif);color:#ffe8b7}.skill-chip small{display:block;font-size:12px}
 @media(max-width:560px){#hero-chip .hbar{width:56px}}
 @media print{#hero-chip,#sec-talents{display:none!important}}
+
+/* above each task: the talent, the experience, the homework date */
+.goal{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin:26px 2px -12px;font-size:13.5px;color:var(--ink2)}
+.goal:empty{display:none}
+.goal-skill{display:inline-flex;align-items:center;gap:6px}
+.goal-skill .talentIcon,.goal-skill>i{width:24px;height:24px;flex:none}
+.goal b{color:var(--navy)}.goal .got{color:var(--ok)}
+.goal-home{font-weight:700;color:var(--plum)}

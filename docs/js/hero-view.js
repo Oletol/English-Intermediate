@@ -1,7 +1,7 @@
 // How the hero, the equipment and the talent tree are drawn. Used by the student page and the Teacher's Edition.
-import { esc } from "./common.js?v=20261224e";
-import { HEROES, SCHOOLS, TALENTS, RANKS, ROMAN, PASS, XP, POINTS_PER_LEVEL, RELICS, SLOTS, TIERS, ITEMS, ITEM, SCENES, MOUNTS, PORTRAIT_LEVELS, PLACES, GUARDIANS, GROWN } from "./game-config.js?v=20261224e";
-import { talentState, priceOf, levelFor, canBuy, petGrows } from "./game.js?v=20261224e";
+import { esc } from "./common.js?v=20261224f";
+import { HEROES, SCHOOLS, TALENTS, RANKS, ROMAN, PASS, XP, POINTS_PER_LEVEL, POINTS_PER_GUARDIAN, CHAPTER_PART, RELICS, SLOTS, TIERS, ITEMS, ITEM, SCENES, MOUNTS, PORTRAIT_LEVELS, PLACES, GUARDIANS, GROWN } from "./game-config.js?v=20261224f";
+import { talentState, priceOf, levelFor, canBuy, petGrows } from "./game.js?v=20261224f";
 
 const IMG = "img/game/";
 const url = (n) => new URL(`${IMG}${n}.webp`, document.baseURI).href;
@@ -228,7 +228,7 @@ export function talentsPage(h, focus, { readOnly = false } = {}) {
       ${s.full ? "<small>Mastered</small>" : readOnly ? "" : s.can ? `<button type="button" class="gbtn gold" data-hero="learn" data-id="${t.key}">Learn for 1 point</button>` : `<small>${need}</small>`}</div>`;
   };
   return `<div class="treePage"><section class="parchment"><h2>Talent tree</h2><p><b>${plural(h.points, "free point")}</b> · ${h.spent} of ${TALENTS.length * RANKS} learnt</p>
-      <p>The first talent opens the fork below it. Each rank opens when you reach its level or complete enough tasks, whichever comes first. An exercise counts when at least ${PASS * 100}% of the answers are correct. Every level brings only ${plural(POINTS_PER_LEVEL, "point")}, so choose your path.</p>
+      <p>The first talent opens the fork below it. Each rank opens when you reach its level or complete enough tasks, whichever comes first. An exercise counts when at least ${PASS * 100}% of the answers are correct. Every level brings only ${plural(POINTS_PER_LEVEL, "point")}, and a won unit test brings ${POINTS_PER_GUARDIAN} more, so choose your path.</p>
       ${h.spent && !readOnly ? `<button type="button" class="gbtn" data-hero="reset-talents">Reset talents (free)</button>` : ""}</section>
     <div class="branches">${SCHOOLS.map((sc) => {
       const [root, ...fork] = TALENTS.filter((t) => t.school === sc.id), picked = [root, ...fork].find((t) => t.key === focus);
@@ -244,7 +244,7 @@ function guardian(h, unit) {
   const tests = h.bosses.filter((b) => b.unit === unit);
   const now = tests.find((b) => b.open && b.score === null), state = now ? "open" : tests.some((b) => b.won) ? "won" : tests.some((b) => b.score !== null) ? "lost" : "wait";
   return `<section class="parchment guardian"><img src="${url(g.img)}" alt="${esc(g.name)}" width="613" height="1100"><div><h2>${esc(g.name)}</h2><p>${esc(g[state])}</p>
-    <small>${{ wait: "The guardian of this unit meets you at the unit test.", open: "Your test is open.", lost: "The test is checked. Look at your answers.", won: "You have passed the test." }[state]}</small>
+    <small>${{ wait: "The guardian of this unit meets you at the unit test.", open: "Your test is open.", lost: "The test is checked. Look at your answers.", won: `You have passed the test and won ${plural(POINTS_PER_GUARDIAN, "talent point")}.` }[state]}</small>
     ${now ? `<a class="gbtn gold" href="#test/${esc(now.key)}">Go to the test</a>` : ""}</div></section>`;
 }
 function mapPage(h) {
@@ -272,9 +272,9 @@ function questsPage(h) {
   return `<div class="hgrid2"><section class="parchment"><h2>Quests of the week</h2>${h.weekly.map((q) => `<article class="quest ${q.value >= q.target ? "done" : ""}"><span class="socket q0">${sprite(q.icon)}</span><div><strong>${esc(q.name)}</strong><small>${esc(q.text)} · +${q.xp} XP</small>${bar(q.value, q.target)}<small>${Math.min(q.value, q.target)} / ${q.target}${q.times ? ` · completed ${q.times === 1 ? "once" : q.times + " times"}` : ""}</small></div><span class="mark">${q.value >= q.target ? "✓" : ""}</span></article>`).join("")}
       <div class="hline"><small>Weeks in a row</small><span>${h.streak.now} · best ${h.streak.best}</span></div><small>A missed week takes nothing away: your best result stays.</small></section>
     <section class="parchment"><h2>Quests from your teacher</h2>${h.quests.map(questRow).join("") || `<p>No quests yet. Your teacher can give you one at any time.</p>`}</section>
-    <section class="parchment"><h2>Chapters</h2><p>Finish every exercise of a section to complete the chapter: +${XP.chapter} XP and a find for the treasury.</p>
-      ${next.map((c) => `<article class="quest"><span class="reward">${rewardIcon("chest")}</span><div><a href="#${esc(c.key)}"><strong>${esc(c.title)}</strong></a><small>${esc(c.subtitle)}</small>${bar(c.checked, c.total)}<small>${c.checked} of ${c.total} exercises checked</small></div></article>`).join("") || `<p>All open chapters are complete.</p>`}</section>
-    <section class="parchment"><h2>Bosses</h2><p>A test is a boss. Score ${XP.bossPass * 100}% or more to win: +${XP.boss} XP on top of the points for your answers.</p>
+    <section class="parchment"><h2>Chapters</h2><p>Do at least ${Math.round(CHAPTER_PART * 100)}% of the exercises of a section to complete the chapter: +${XP.chapter} XP and a find for the treasury.</p>
+      ${next.map((c) => `<article class="quest"><span class="reward">${rewardIcon("chest")}</span><div><a href="#${esc(c.key)}"><strong>${esc(c.title)}</strong></a><small>${esc(c.subtitle)}</small>${bar(c.checked, c.need)}<small>${c.checked} of ${c.need} exercises checked</small></div></article>`).join("") || `<p>All open chapters are complete.</p>`}</section>
+    <section class="parchment"><h2>Bosses</h2><p>A test is a boss. Score ${XP.bossPass * 100}% or more to win: +${XP.boss} XP on top of the points for your answers, and ${plural(POINTS_PER_GUARDIAN, "talent point")} for the unit.</p>
       ${h.bosses.map((b) => `<article class="quest ${b.won ? "done" : ""}"><span class="socket q3 ${b.won || GUARDIANS[b.unit] ? "" : "dim"}">${GUARDIANS[b.unit] ? guardianFace(b.unit) : relic(47)}</span><div><strong>${esc(b.title)}</strong>${GUARDIANS[b.unit] ? `<small>${esc(GUARDIANS[b.unit].name)}</small>` : ""}<small>${b.score !== null ? `${b.score} / ${b.max} · ${b.won ? "defeated" : "it got away this time"}` : b.open ? "Waiting for you now" : "No result yet"}</small></div><span class="mark">${b.won ? "✓" : ""}</span></article>`).join("") || `<p>No tests yet.</p>`}</section></div>`;
 }
 const buyBtn = (key, h) => `<small>${levelFor(key) > h.level ? `Opens at level ${levelFor(key)}` : priceOf(key) > h.gold ? `${priceOf(key) - h.gold} more gold needed` : "You can buy it now"}</small>
@@ -322,11 +322,18 @@ export function skillIcon(id) {
   const s = SCHOOLS.find((x) => x.id === id);
   return `<span class="skill-ic" title="${esc(s.name)}: ${esc(s.skill.toLowerCase())}">${talentIcon(s.icon)}</span>`;
 }
+const GOAL_WORDS = { phrases: "phrases", forms: "word building", tenses: "tenses", patterns: "structures", detail: "reading", story: "stories and recordings" };
 export function skillLine(h, ids) {
   return ids.map((id) => {
     const t = TALENTS.find((x) => x.key === SCHOOLS.find((s) => s.id === id).nodes[0].key), s = talentState(h, t), next = `${t.name} ${ROMAN[s.rank + 1]}`;
     return `<a class="skill-chip" href="#hero/talents" title="${esc(t.what)}">${skillIcon(id)}<span><b>${esc(t.name)}</b><small>${s.full ? "mastered" : s.can ? `${next} is open: learn it` : s.open ? `${next} is open` : `${s.value} / ${s.goal} to ${next}`}</small></span></a>`;
   }).join("");
+}
+// above an exercise: the talent it develops, the experience and the homework date
+export function goalLine(e, { max, earned = null, homework = "", xp = true }) {
+  const s = SCHOOLS.find((x) => x.id === e.s), i = { phrases: 1, forms: 2, tenses: 1, patterns: 2, detail: 1, story: 2 }[e.b] || 0, about = GOAL_WORDS[e.b] || s.skill.toLowerCase();
+  const gain = earned !== null ? `<b class="got">+${earned} XP</b>` : `up to ${max} XP`;
+  return `<span class="goal-skill" title="${esc(s.nodes[i].name)}">${talentIcon(s.nodes[i].icon)}<b>${esc(s.nodes[i].name)}</b> ${esc(about)}</span>${xp ? `<span>${gain}</span>` : ""}${homework ? `<span class="goal-home">Homework set ${esc(homework)}</span>` : ""}`;
 }
 // the small card in the sidebar
 export function heroMini(h, on) {

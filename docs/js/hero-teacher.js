@@ -1,9 +1,9 @@
 // "Heroes" in the Teacher's Edition: levels and talents of the group, speaking points and quests.
-import { db, doc, getDoc, getDocs, setDoc, updateDoc, collection, query, where, serverTimestamp, arrayUnion } from "./fb.js?v=20261224e";
-import { esc } from "./common.js?v=20261224e";
-import { computeHero, gameIndex } from "./game.js?v=20261224e";
-import { INDEX_V, HEROES, SCHOOLS, RELICS, XP } from "./game-config.js?v=20261224e";
-import { portrait, questRow, talentsPage, characterPage } from "./hero-view.js?v=20261224e";
+import { db, doc, getDoc, getDocs, setDoc, updateDoc, collection, query, where, serverTimestamp, arrayUnion } from "./fb.js?v=20261224f";
+import { esc } from "./common.js?v=20261224f";
+import { computeHero, gameIndex } from "./game.js?v=20261224f";
+import { INDEX_V, HEROES, SCHOOLS, RELICS, XP } from "./game-config.js?v=20261224f";
+import { portrait, questRow, talentsPage, characterPage } from "./hero-view.js?v=20261224f";
 
 const HT = { key: "", at: 0, loading: false, error: "", rows: [], sel: "", focus: "" };
 export const refreshHeroes = () => { HT.key = ""; };

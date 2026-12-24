@@ -77,7 +77,7 @@ await t.click(`[data-act="test-release"][data-key="${KEY}"]`);
 await s.waitForSelector(".ub-res", { timeout: 6000 });
 assert.match(await s.textContent(".ub-res"), new RegExp(`${points - exs.length} / ${points}`));
 const res = (await dbOf(s))[`testResults/${KEY}__S1`]; assert.deepEqual(Object.keys(res.items).sort(), exs.map((e) => e.id).sort());
-await s.waitForSelector(".ex-score"); await s.goto(`${BASE}/index.html#hero/map`); await s.waitForSelector("text=You have passed the test.");
+await s.waitForSelector(".ex-score"); await s.goto(`${BASE}/index.html#hero/map`); await s.waitForSelector("text=You have passed the test and won 1 talent point.");
 await s.locator(".guardian").screenshot({ path: `${SHOTS}/guardian.png` });
 assert.deepEqual(errors, []);
 await browser.close();

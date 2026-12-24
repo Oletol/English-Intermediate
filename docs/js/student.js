@@ -4,18 +4,18 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, query, orderBy, getDocs,
   serverTimestamp,
-} from "./fb.js?v=20261224e";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261224e";
+} from "./fb.js?v=20261224f";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261224f";
 import {
   esc, renderBlocks, readInput, fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, isAuto,
   isTeacherChecked, wireFlashcards, countWords,
   currentExercises, hasAnswers, talkDone, shortDay, localISO,
   ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor,
-} from "./common.js?v=20261224e";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224e";
-import { feedbackHTML } from "./writing.js?v=20261224e";
-import "./speaking.js?v=20261224e";
-import { startHero, stopHero, syncHero, renderHeroNav, renderHeroChip, sectionIcon, sectionLine, renderHeroPage, heroInvite, wireHero, countAnswer, saveActivity } from "./hero.js?v=20261224e";
+} from "./common.js?v=20261224f";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224f";
+import { feedbackHTML } from "./writing.js?v=20261224f";
+import "./speaking.js?v=20261224f";
+import { startHero, stopHero, syncHero, renderHeroNav, renderHeroChip, sectionIcon, sectionLine, taskGoals, renderHeroPage, heroInvite, wireHero, countAnswer, saveActivity } from "./hero.js?v=20261224f";
 
 const $ = (s) => document.querySelector(s);
 // Student view for the teacher: index.html?as=<student uid>. The page shows what this student sees,
@@ -353,6 +353,7 @@ function renderMain() {
       const fb = fbOn && !res ? S.exr[unit.id]?.feedback?.[ex.id] : null;
       const fbAt = S.exr[unit.id]?.feedbackAt?.[ex.id];
       return {
+        before: ex.old ? "" : goalSlot(ex.id),
         itemExtra: fb ? (itemId) => feedbackHTML(fb[itemId], { checkedAt: fmtTime(fbAt) }) : null,
         answers: answers?.[ex.id] || {},
         speech: answers?._speech?.[ex.id],
@@ -364,7 +365,7 @@ function renderMain() {
       };
     }, secNo(unit, secIdx), {
       showOld: (b) => hasAnswers(sub.answers, b.id),
-      talk: (b) => ({ foot: talkFoot(b.id, talkDone(answers, b.id), readOnly || S.view) }),
+      talk: (b) => ({ before: b.for ? "" : goalSlot(b.id), foot: talkFoot(b.id, talkDone(answers, b.id), readOnly || S.view) }),
     }) + pagerHTML(unit, c, sec);
   // Keep the page (a recording that is playing, open cards) as it is until something really changes.
   // The student's own typing is on the page already, so only answers that came from the server count.
@@ -380,10 +381,18 @@ function renderMain() {
   paintTalents();
   renderUnitBar(unit, sub, released, res);
 }
+const goalSlot = (id) => `<div class="goal" data-goal="${esc(id)}"></div>`;
 // the talents of this section with their progress; painted apart from the page, so new experience never redraws the exercises
 function paintTalents() {
   const el = $("#sec-talents"), u = el && S.units.find((x) => x.id === el.dataset.unit);
-  if (u) el.innerHTML = sectionLine(u, el.dataset.sec);
+  if (!u) return;
+  el.innerHTML = sectionLine(u, el.dataset.sec);
+  const goal = taskGoals(u), dates = S.group?.dates?.[u.id] || {};
+  for (const g of document.querySelectorAll("#content [data-goal]")) {
+    const d = dates[g.dataset.goal] || {};
+    // the homework date is there until the task is done in class
+    g.innerHTML = goal(g.dataset.goal, d.set && !d.done ? shortDay(d.set) : "");
+  }
 }
 
 // Done under the questions for discussion: the date goes to the teacher's statistics

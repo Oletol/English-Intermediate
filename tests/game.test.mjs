@@ -1,7 +1,7 @@
 // Правила игры: расчёт героя без Firebase и браузера. Запуск: node --test tests/game.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeHero, gameIndex, levelOf, talentState, chapterRelic, priceOf, canBuy, weekNo, petGrows } from '../docs/js/game.js';
+import { computeHero, gameIndex, levelOf, talentState, chapterRelic, priceOf, canBuy, weekNo, petGrows, maxXp } from '../docs/js/game.js';
 import { HEROES, PORTRAIT_LEVELS, TALENTS, SCHOOLS, levelCost, ITEMS, ITEM, MOUNTS, RELICS, CHAPTER_RELICS, PLACES, SCENES, GROWN } from '../docs/js/game-config.js';
 
 const items = (n) => Array.from({ length: n }, (_, i) => ({ id: String(i + 1) }));
@@ -50,6 +50,23 @@ test('текст, доработка и глава', () => {
 test('уровни растут без пропусков', () => {
   assert.equal(levelOf(0).level, 1); assert.equal(levelOf(249).level, 1); assert.equal(levelOf(250).level, 2); assert.equal(levelOf(600).level, 3);
 });
+test('с 16 уровня цена не растёт, раньше – как прежде', () => {
+  assert.deepEqual([1, 5, 15, 16, 17, 40].map(levelCost), [250, 650, 1650, 1700, 1700, 1700]);
+});
+test('глава засчитывается при 80% проверенных упражнений', () => {
+  const ids = Array.from({ length: 10 }, (_, i) => 'x' + i), u = { id: 'u1', sections: [{ id: 's', title: 'S' }], game: { ex: Object.fromEntries(ids.map((id) => [id, { sec: 's', s: 'grammar', b: '', n: 5 }])) } };
+  const run = (n) => computeHero({ units: [u], group: { releasedEx: { u1: ids } }, exr: { u1: { items: Object.fromEntries(ids.slice(0, n).map((id) => [id, res(5, 5)])) } } });
+  assert.deepEqual([run(7).chapters[0].done, run(8).chapters[0].done, run(8).chapters[0].need], [false, true, 8]);
+});
+test('победа в тесте юнита даёт очко таланта, одно на юнит', () => {
+  const group = { tests: { 'u1--a': { unitId: 'u1', released: true }, 'u1--b': { unitId: 'u1', released: true }, 'u2--a': { unitId: 'u2', released: true } } }, r = (score) => ({ score, max: 60 });
+  const pts = (tests) => { const h = computeHero({ group, tests }); return h.points - (h.level - 1); };
+  assert.deepEqual([pts({ 'u1--a': r(41) }), pts({ 'u1--a': r(42) }), pts({ 'u1--a': r(60), 'u1--b': r(60) }), pts({ 'u1--a': r(60), 'u2--a': r(60) })], [0, 1, 1, 2]);
+});
+test('опыт за задание: сколько можно получить и сколько получено', () => {
+  const ex = unit.game.ex; assert.deepEqual([ex.g1, ex.g2, { talk: 'g1' }, { talk: true }].map(maxXp), [30, 40, 5, 15]);
+  assert.deepEqual(computeHero(base).earned, { 'u1/g1': 26 });
+});
 const xpTo = (level) => Array.from({ length: level - 1 }, (_, i) => levelCost(i + 1)).reduce((a, b) => a + b, 0);
 const quest = (xp) => ({ q: { title: 'x', xp, done: true } });
 const T = (k) => TALENTS.find((t) => t.key === k);
@@ -59,7 +76,7 @@ test('талант открывает уровень или число зада�
   h = computeHero({ awards: { quests: quest(xpTo(3)) } });
   assert.ok(talentState(h, T('speech')).can); assert.ok(!talentState(h, T('fluency')).can);
   h = computeHero({ awards: { quests: quest(xpTo(6)) }, hero: { hero: 'elf-f', ranks: { speech: 1 } } });
-  assert.ok(talentState(h, T('fluency')).can, 'развилка с 6 уровня'); assert.ok(!talentState(h, T('speech')).can, 'второй ранг с 8 уровня');
+  assert.ok(talentState(h, T('fluency')).can, 'развилка с 6 уровня'); assert.ok(!talentState(h, T('speech')).can, 'второй ранг с 11 уровня');
   // путь через упражнения: уровень 2, но заданий достаточно
   const n = T('grammar').goals[0], ids = Array.from({ length: n }, (_, i) => 'x' + i);
   const u = { id: 'u1', sections: [], game: { ex: Object.fromEntries(ids.map((id) => [id, { sec: 's', s: 'grammar', b: 'tenses', n: 5 }])) } };

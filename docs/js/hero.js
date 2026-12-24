@@ -1,10 +1,10 @@
 // The hero of the student: live data, the page #hero/…, the card in the sidebar and the messages about new experience.
 // If the game rules are not published in Firebase yet, the hero stays hidden and the course works as before.
-import { db, doc, setDoc, updateDoc, onSnapshot, serverTimestamp } from "./fb.js?v=20261224e";
-import { esc, subId, friendlyError } from "./common.js?v=20261224e";
-import { computeHero, gameIndex, dayNo, talentState, priceOf, canBuy, petGrows, sectionSkills } from "./game.js?v=20261224e";
-import { TALENTS, HEROES, ITEM, ROMAN, METRIC_WORDS } from "./game-config.js?v=20261224e";
-import { talentIcon, rewardIcon, heroPageHTML, heroMini, heroChip, skillIcon, skillLine, itemName, pickerHTML, HERO_TABS } from "./hero-view.js?v=20261224e";
+import { db, doc, setDoc, updateDoc, onSnapshot, serverTimestamp } from "./fb.js?v=20261224f";
+import { esc, subId, friendlyError } from "./common.js?v=20261224f";
+import { computeHero, gameIndex, dayNo, talentState, priceOf, canBuy, petGrows, sectionSkills, maxXp } from "./game.js?v=20261224f";
+import { TALENTS, HEROES, ITEM, ROMAN, METRIC_WORDS } from "./game-config.js?v=20261224f";
+import { talentIcon, rewardIcon, heroPageHTML, heroMini, heroChip, skillIcon, skillLine, goalLine, itemName, pickerHTML, HERO_TABS } from "./hero-view.js?v=20261224f";
 
 const H = { uid: null, view: false, on: false, hero: undefined, awards: null, activity: undefined, exr: {}, subs: {}, results: {}, tests: {}, unsub: {}, src: null, change: () => {}, waiting: new Set() };
 const ui = { slot: "", focus: "", shop: "head", picked: "" };
@@ -76,6 +76,11 @@ const indexOf = (u) => u.game || (H.src().content[u.id] ? gameIndex(u, H.src().c
 export function sectionIcon(u, s) {
   const main = hasHero() && s.status !== "soon" ? sectionSkills(indexOf(u), s.id)[0] : null;
   return main ? skillIcon(main[0]) : "";
+}
+// the line above each task of a page: goals(unit) gives a function (task id, homework date) -> html
+export function taskGoals(u) {
+  const ex = indexOf(u)?.ex || {}, xp = hasHero(), earned = xp ? currentHero().earned : {};
+  return (id, homework) => (ex[id] ? goalLine(ex[id], { max: maxXp(ex[id]), earned: earned[`${u.id}/${id}`] ?? null, homework, xp }) : "");
 }
 // up to three talents that get at least a fifth of the tasks of the section
 export function sectionLine(u, secId) {
@@ -174,7 +179,8 @@ function watchProgress() {
     if (document.hidden) return;      // the message waits until the student looks at the page
     if (H.view || !heroReady() || !H.hero?.hero || H.waiting.size || H.activity === undefined) return;
     const h = currentHero(), key = `hero:${H.uid}`;
-    const wins = [...h.quests.filter((q) => q.done).map((q) => ({ id: "q:" + q.id, icon: "quest", text: `Quest completed: ${esc(q.title)}` })),
+    const wins = [...h.bosses.filter((b) => b.won).map((b) => ({ id: "b:" + b.unit, icon: "talent", text: "Unit test won: you get a talent point" })),
+      ...h.quests.filter((q) => q.done).map((q) => ({ id: "q:" + q.id, icon: "quest", text: `Quest completed: ${esc(q.title)}` })),
       ...h.chapters.filter((c) => c.done).map((c) => ({ id: "c:" + c.key, icon: "open", text: `Chapter complete: ${esc(c.title)}` }))];
     const won = wins.map((w) => w.id);
     let old = null;
