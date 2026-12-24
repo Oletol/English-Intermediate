@@ -1,7 +1,7 @@
 // How the hero, the equipment and the talent tree are drawn. Used by the student page and the Teacher's Edition.
-import { esc } from "./common.js?v=20261224f";
-import { HEROES, SCHOOLS, TALENTS, RANKS, ROMAN, PASS, XP, POINTS_PER_LEVEL, POINTS_PER_GUARDIAN, CHAPTER_PART, RELICS, SLOTS, TIERS, ITEMS, ITEM, SCENES, MOUNTS, PORTRAIT_LEVELS, PLACES, GUARDIANS, GROWN } from "./game-config.js?v=20261224f";
-import { talentState, priceOf, levelFor, canBuy, petGrows } from "./game.js?v=20261224f";
+import { esc } from "./common.js?v=20261224g";
+import { HEROES, SCHOOLS, TALENTS, RANKS, ROMAN, PASS, XP, POINTS_PER_LEVEL, POINTS_PER_GUARDIAN, CHAPTER_PART, RELICS, SLOTS, TIERS, ITEMS, ITEM, SCENES, MOUNTS, PORTRAIT_LEVELS, PLACES, GUARDIANS, GROWN } from "./game-config.js?v=20261224g";
+import { talentState, priceOf, levelFor, canBuy, petGrows } from "./game.js?v=20261224g";
 
 const IMG = "img/game/";
 const url = (n) => new URL(`${IMG}${n}.webp`, document.baseURI).href;
@@ -323,10 +323,10 @@ export function skillIcon(id) {
   return `<span class="skill-ic" title="${esc(s.name)}: ${esc(s.skill.toLowerCase())}">${talentIcon(s.icon)}</span>`;
 }
 const GOAL_WORDS = { phrases: "phrases", forms: "word building", tenses: "tenses", patterns: "structures", detail: "reading", story: "stories and recordings" };
-export function skillLine(h, ids) {
+export function skillLine(h, ids, href = "#hero/talents") {
   return ids.map((id) => {
     const t = TALENTS.find((x) => x.key === SCHOOLS.find((s) => s.id === id).nodes[0].key), s = talentState(h, t), next = `${t.name} ${ROMAN[s.rank + 1]}`;
-    return `<a class="skill-chip" href="#hero/talents" title="${esc(t.what)}">${skillIcon(id)}<span><b>${esc(t.name)}</b><small>${s.full ? "mastered" : s.can ? `${next} is open: learn it` : s.open ? `${next} is open` : `${s.value} / ${s.goal} to ${next}`}</small></span></a>`;
+    return `<a class="skill-chip" href="${href}" title="${esc(t.what)}">${skillIcon(id)}<span><b>${esc(t.name)}</b><small>${s.full ? "mastered" : s.can ? `${next} is open: learn it` : s.open ? `${next} is open` : `${s.value} / ${s.goal} to ${next}`}</small></span></a>`;
   }).join("");
 }
 // above an exercise: the talent it develops, the experience and the homework date

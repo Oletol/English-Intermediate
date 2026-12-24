@@ -4,20 +4,21 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, orderBy,
   writeBatch, arrayUnion, arrayRemove, serverTimestamp,
-} from "./fb.js?v=20261224f";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261224f";
+} from "./fb.js?v=20261224g";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261224g";
 import {
   esc, renderBlocks, renderExercise, exercisesOf, isAuto, gradeAuto, buildResult, keyText, norm,
   fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, KIND_LABEL, isTeacherChecked, gradeExercise, wireFlashcards, isManual,
   ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor, readInput, countWords,
   currentExercises, hasAnswers, talksOf, talkDone, shortDay,
-} from "./common.js?v=20261224f";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224f";
-import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, unitGrammar, grammarUsed, GRAMMAR, feedbackHTML, sleep } from "./writing.js?v=20261224f";
-import "./speaking.js?v=20261224f";
-import { metricsLine } from "./transcribe.js?v=20261224f";
-import { gameIndex } from "./game.js?v=20261224f";
-import { viewHeroes, heroHandlers, heroTalentClick, refreshHeroes, ensureGameIndex } from "./hero-teacher.js?v=20261224f";
+} from "./common.js?v=20261224g";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224g";
+import { loadVocab, grammarCheck, vocabProfile, unitVocabulary, unitGrammar, grammarUsed, GRAMMAR, feedbackHTML, sleep } from "./writing.js?v=20261224g";
+import "./speaking.js?v=20261224g";
+import { metricsLine } from "./transcribe.js?v=20261224g";
+import { startHero, stopHero, syncHero, sectionIcon, sectionLine, taskGoals } from "./hero.js?v=20261224g";
+import { gameIndex } from "./game.js?v=20261224g";
+import { viewHeroes, heroHandlers, heroTalentClick, refreshHeroes, ensureGameIndex } from "./hero-teacher.js?v=20261224g";
 
 const $ = (s) => document.querySelector(s);
 const ls = {
@@ -37,6 +38,7 @@ const T = {
   unsub: [], ctxUnsub: [],
   practice: {},          // "<uid or me>|<unitId>" -> {exId: {itemId: value}}: what the teacher types in the unit (this tab only, never saved)
   unitViewKey: "",
+  heroOf: "",            // the student whose hero is followed on the unit pages
 };
 
 const TOOLS = [
@@ -79,6 +81,7 @@ $("#logout2").addEventListener("click", (e) => { e.preventDefault(); signOut(aut
 onAuthStateChanged(auth, async (user) => {
   T.unsub.forEach((u) => u()); T.unsub = [];
   T.ctxUnsub.forEach((u) => u()); T.ctxUnsub = []; ctxKey = "";
+  stopHero(); T.heroOf = "";
   T.user = user;
   $("#boot").hidden = true;
   $("#auth-screen").hidden = !!user;
@@ -209,25 +212,25 @@ function renderNav() {
       return { locked: false, note: `Closed for ${esc(g.name)}`, noteClass: "lock" };
   };
   renderUnitNav($("#unit-nav"), { units: T.units.filter((u) => !isWatch(u)), route: { unit: r.unit, section: r.section }, num: unitNum,
-    empty: `No units yet. Import the course file in <a href="#tools/content">Course content</a>.`, state: unitState });
+    empty: `No units yet. Import the course file in <a href="#tools/content">Course content</a>.`, state: unitState, secIcon: sectionIcon });
   renderUnitNav($("#watch-nav"), { units: watch, route: { unit: r.unit, section: r.section }, num: unitNum, state: unitState,
-    secNum: (u, k) => secNo(u, k) });
+    secNum: (u, k) => secNo(u, k), secIcon: sectionIcon });
 }
 
 function render(force = false) {
   if (!T.user || $("#app").hidden) return;
-  renderNav(); fillStudent();
+  followHero(); renderNav(); fillStudent();
   const r = route();
   // A unit page already on the screen is not drawn again while the student types: only the answers
   // in the fields are refreshed, so the teacher's own typing, audio and flashcards stay as they are.
-  if (!force && r.unit && r.unit === T.unitId && T.unitViewKey && T.unitViewKey === unitViewKey(r)) { patchUnit(); return; }
+  if (!force && r.unit && r.unit === T.unitId && T.unitViewKey && T.unitViewKey === unitViewKey(r)) { patchUnit(); paintGoals(); return; }
   // do not re-render while the teacher is typing a mark, comment, JSON or an answer
   const a = document.activeElement;
   if (!force && a && $("#view").contains(a) && a.matches(".g-score,.g-comment,textarea.json,input[type=text],input:not([type]),[data-item],.th-forms input,.th-forms select")) return;
   if (r.unit && r.unit !== T.unitId && T.units.some((u) => u.id === r.unit)) { setUnit(r.unit); return; }
   $("#wrap").classList.toggle("wide", !!r.tool && r.tool !== "content");
   T.unitViewKey = "";
-  if (r.unit) { $("#view").innerHTML = viewUnit(r); T.unitViewKey = unitViewKey(r); return; }
+  if (r.unit) { $("#view").innerHTML = viewUnit(r); T.unitViewKey = unitViewKey(r); paintGoals(); return; }
   const tool = TOOLS.find((t) => t.id === r.tool);
   $("#crumb").innerHTML = `<b>Teaching tools</b> &middot; ${tool.title}`;
   const views = { access: viewAccess, works: viewWorks, tests: viewTests, stats: viewStats, content: viewContent, groups: viewGroups, dates: viewDates,
@@ -239,8 +242,8 @@ function render(force = false) {
   $("#view").innerHTML = h;
 }
 
-const pageHead = (eyebrow, title, lead = "") =>
-  `<header class="page-h"><div class="pe">${eyebrow}</div><h2>${title}</h2>${lead ? `<p class="pl">${lead}</p>` : ""}</header>`;
+const pageHead = (eyebrow, title, lead = "", extra = "") =>
+  `<header class="page-h"><div class="pe">${eyebrow}</div><h2>${title}</h2>${lead ? `<p class="pl">${lead}</p>` : ""}${extra}</header>`;
 
 // ================================================================== Unit with keys
 function viewUnit(r) {
@@ -264,15 +267,16 @@ function viewUnit(r) {
   const prev = secs[i - 1], next = secs[i + 1];
   if (meta.status === "soon") return pageHead(`${esc(unitLbl(u))} &middot; ${secNo(u, i + 1)}`, esc(sec.title), esc(meta.subtitle || ""))
     + `<div class="locked-msg"><span class="big">${ICON.tools}</span>This part is still being prepared. Students cannot open it yet.</div>`;
-  return bar + viewBar(u) + (g && blocks.some((x) => x.type === "exercise") ? pageDates(u, sec) : "") + pageHead(`${esc(unitLbl(u))} &middot; ${secNo(u, i + 1)}`, esc(sec.title), esc(meta.subtitle || sec.subtitle || ""))
+  return bar + viewBar(u) + (g && blocks.some((x) => x.type === "exercise") ? pageDates(u, sec) : "") + pageHead(`${esc(unitLbl(u))} &middot; ${secNo(u, i + 1)}`, esc(sec.title), esc(meta.subtitle || sec.subtitle || ""),
+      `<div id="sec-talents" data-unit="${esc(u.id)}" data-sec="${esc(sec.id)}"></div>`)
     + renderBlocks(blocks, (ex) => ({
       key: d.keys[ex.id] || {}, readOnly: false,
       answers: shownAnswers(u.id, ex.id), speech: shownAnswers(u.id, "_speech")[ex.id], auto: marksFor(ex, shownAnswers(u.id, ex.id), d.keys[ex.id]), noScore: true,
       tag: ex.check === "teacher" ? (isManual(ex) ? "Writing check by the teacher" : "Checked by the teacher") : "",
-      before: !g ? "" : ex.check !== "teacher" ? `<div class="ex-bar">${exDates(u, ex, g)}</div>` : isManual(ex) ? writingBar(u, ex, g) : exerciseBar(u, ex, g),
+      before: (!g ? "" : ex.check !== "teacher" ? `<div class="ex-bar">${exDates(u, ex, g)}</div>` : isManual(ex) ? writingBar(u, ex, g) : exerciseBar(u, ex, g)) + (ex.old ? "" : goalSlot(ex.id)),
     }), secNo(u, i + 1), {
       oldNote: "These exercises have been replaced by harder ones. A student sees one of them only if they have already answered it. They are not counted in the statistics.",
-      talk: (b) => ({ before: g && b.task ? `<div class="ex-bar">${exDates(u, b, g)}</div>` : "", foot: g ? `<span data-talk="${esc(b.id)}">${talkWho(b.id)}</span>` : "" }),
+      talk: (b) => ({ before: (g && b.task ? `<div class="ex-bar">${exDates(u, b, g)}</div>` : "") + (b.for ? "" : goalSlot(b.id)), foot: g ? `<span data-talk="${esc(b.id)}">${talkWho(b.id)}</span>` : "" }),
     })
     + `<nav class="pager">
       ${prev ? `<a class="pg" href="#${u.id}/${prev.id}"><span class="d">Previous</span><span class="t">${secNo(u, i)} ${esc(prev.title)}</span></a>` : ""}
@@ -280,6 +284,31 @@ function viewUnit(r) {
     </nav>`;
 }
 
+
+// ------------------------------------------------------------------ the game lines of the chosen student
+// The same lines as on the student's page: talents under the title; talent, experience and homework above a task.
+// hero.js listens to this student's documents (view = true: nothing is written).
+function followHero() {
+  const who = viewWho(), uid = who === "me" ? "" : who;
+  if (uid !== T.heroOf) {
+    T.heroOf = uid;
+    stopHero();
+    if (uid) startHero(uid, () => ({ units: T.units, group: group(), content: Object.fromEntries(Object.entries(T.unitData).map(([id, d]) => [id, d.content])) }), () => { renderNav(); paintGoals(); }, true);
+  }
+  if (uid) syncHero();
+}
+const goalSlot = (id) => `<div class="goal" data-goal="${esc(id)}"></div>`;
+function paintGoals() {
+  const el = $("#sec-talents"), u = el && T.units.find((x) => x.id === el.dataset.unit);
+  if (!u) return;
+  const put = (n, h) => { if (n.dataset.h !== h) { n.innerHTML = h; n.dataset.h = h; } };
+  put(el, sectionLine(u, el.dataset.sec, "#tools/heroes"));
+  const goal = taskGoals(u), dates = group()?.dates?.[u.id] || {};
+  for (const n of document.querySelectorAll("#view [data-goal]")) {
+    const d = dates[n.dataset.goal] || {};
+    put(n, goal(n.dataset.goal, d.set && !d.done ? shortDay(d.set) : ""));
+  }
+}
 
 // who has marked the questions for discussion as done
 function talkWho(id) {

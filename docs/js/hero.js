@@ -1,10 +1,10 @@
 // The hero of the student: live data, the page #hero/…, the card in the sidebar and the messages about new experience.
 // If the game rules are not published in Firebase yet, the hero stays hidden and the course works as before.
-import { db, doc, setDoc, updateDoc, onSnapshot, serverTimestamp } from "./fb.js?v=20261224f";
-import { esc, subId, friendlyError } from "./common.js?v=20261224f";
-import { computeHero, gameIndex, dayNo, talentState, priceOf, canBuy, petGrows, sectionSkills, maxXp } from "./game.js?v=20261224f";
-import { TALENTS, HEROES, ITEM, ROMAN, METRIC_WORDS } from "./game-config.js?v=20261224f";
-import { talentIcon, rewardIcon, heroPageHTML, heroMini, heroChip, skillIcon, skillLine, goalLine, itemName, pickerHTML, HERO_TABS } from "./hero-view.js?v=20261224f";
+import { db, doc, setDoc, updateDoc, onSnapshot, serverTimestamp } from "./fb.js?v=20261224g";
+import { esc, subId, friendlyError } from "./common.js?v=20261224g";
+import { computeHero, gameIndex, dayNo, talentState, priceOf, canBuy, petGrows, sectionSkills, maxXp } from "./game.js?v=20261224g";
+import { TALENTS, HEROES, ITEM, ROMAN, METRIC_WORDS } from "./game-config.js?v=20261224g";
+import { talentIcon, rewardIcon, heroPageHTML, heroMini, heroChip, skillIcon, skillLine, goalLine, itemName, pickerHTML, HERO_TABS } from "./hero-view.js?v=20261224g";
 
 const H = { uid: null, view: false, on: false, hero: undefined, awards: null, activity: undefined, exr: {}, subs: {}, results: {}, tests: {}, unsub: {}, src: null, change: () => {}, waiting: new Set() };
 const ui = { slot: "", focus: "", shop: "head", picked: "" };
@@ -72,7 +72,7 @@ export function renderHeroChip(el) {
   el.hidden = !hasHero();
   if (!el.hidden) el.innerHTML = heroChip(currentHero());
 }
-const indexOf = (u) => u.game || (H.src().content[u.id] ? gameIndex(u, H.src().content[u.id]) : null);
+const indexOf = (u) => { const c = H.src?.().content[u.id]; return u.game || (c ? gameIndex(u, c) : null); };
 export function sectionIcon(u, s) {
   const main = hasHero() && s.status !== "soon" ? sectionSkills(indexOf(u), s.id)[0] : null;
   return main ? skillIcon(main[0]) : "";
@@ -83,11 +83,11 @@ export function taskGoals(u) {
   return (id, homework) => (ex[id] ? goalLine(ex[id], { max: maxXp(ex[id]), earned: earned[`${u.id}/${id}`] ?? null, homework, xp }) : "");
 }
 // up to three talents that get at least a fifth of the tasks of the section
-export function sectionLine(u, secId) {
+export function sectionLine(u, secId, href) {
   if (!hasHero()) return "";
   const list = sectionSkills(indexOf(u), secId), all = list.reduce((n, [, k]) => n + k, 0);
   const ids = list.filter(([, k], i) => !i || k * 5 >= all).slice(0, 3).map(([id]) => id);
-  return ids.length ? skillLine(currentHero(), ids) : "";
+  return ids.length ? skillLine(currentHero(), ids, href) : "";
 }
 export function renderHeroNav(el, on) {
   el.hidden = !heroReady();

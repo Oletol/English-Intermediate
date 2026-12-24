@@ -319,7 +319,11 @@ input.gap.box{border:1.5px solid var(--navy3);border-radius:6px;text-align:cente
 .fc-back{background:#f4f7fc;border:2px solid var(--gold2);transform:rotateY(180deg);color:var(--ink)}
 .fc-back .tr{font-size:21px;font-weight:700;color:var(--navy)}
 .fc-back .eg{font-family:var(--serif);font-style:italic;font-size:16.5px;color:var(--ink2);line-height:1.5}
+.fc-face .ipa{font-family:"Lucida Grande","Segoe UI","Lucida Sans Unicode","DejaVu Sans","Noto Sans",sans-serif;font-size:17px;line-height:1.4}
+.fc-front .ipa{color:#ffe8b7}
+.fc-back .ipa{font-size:14px;color:var(--ink2);margin-top:-6px}
 .fc-back .w2{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+@media (max-width:560px){.fc-card{height:300px}.fc-face{padding:14px 18px}}
 .fc-nav{display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 18px 18px;flex-wrap:wrap}
 .fc-count{font-family:var(--mono);font-size:13px;color:var(--mut);min-width:64px;text-align:center}
 .fc-dots{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;padding:0 18px 16px}

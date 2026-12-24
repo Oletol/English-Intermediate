@@ -1,6 +1,7 @@
 // Общие функции: отрисовка упражнений, автопроверка, подсчёт баллов.
 // Используются и студенческой, и преподавательской страницей.
-import { metricsLine } from "./transcribe.js?v=20261224f";
+import { metricsLine } from "./transcribe.js?v=20261224g";
+import { IPA } from "./ipa.js?v=20261224g";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -474,10 +475,11 @@ function fcCard(c, i, n, style) {
   // discussion cards: one side only, the question to talk about
   if (style === "discussion") return `<div class="fc-card fc-one" tabindex="0">
     <span class="fc-face fc-front"><span class="lbl">Card ${i + 1}</span><span class="q">${esc(c.front)}</span></span></div>`;
+  const ipa = c.ipa || IPA[c.front], say = ipa ? `<span class="ipa">/${esc(ipa)}/</span>` : "";
   return `<button type="button" class="fc-card" data-fc="flip" aria-label="Turn the card over">
     <span class="fc-inner">
-      <span class="fc-face fc-front"><span class="w">${esc(c.front)}</span><span class="hint">Click to see the translation</span></span>
-      <span class="fc-face fc-back"><span class="w2">${esc(c.front)}</span><span class="tr">${esc(c.back)}</span>${c.example ? `<span class="eg">${esc(c.example)}</span>` : ""}</span>
+      <span class="fc-face fc-front"><span class="w">${esc(c.front)}</span>${say}<span class="hint">Click to see the translation</span></span>
+      <span class="fc-face fc-back"><span class="w2">${esc(c.front)}</span>${say}<span class="tr">${esc(c.back)}</span>${c.example ? `<span class="eg">${esc(c.example)}</span>` : ""}</span>
     </span></button>`;
 }
 let fcWired = false;
