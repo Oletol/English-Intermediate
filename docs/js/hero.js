@@ -1,10 +1,10 @@
 // The hero of the student: live data, the page #hero/…, the card in the sidebar and the messages about new experience.
 // If the game rules are not published in Firebase yet, the hero stays hidden and the course works as before.
-import { db, doc, setDoc, updateDoc, onSnapshot, serverTimestamp } from "./fb.js?v=20261224i";
-import { esc, subId, friendlyError } from "./common.js?v=20261224i";
-import { computeHero, gameIndex, dayNo, talentState, priceOf, canBuy, petGrows, sectionSkills, maxXp } from "./game.js?v=20261224i";
-import { TALENTS, HEROES, ITEM, ROMAN, METRIC_WORDS } from "./game-config.js?v=20261224i";
-import { talentIcon, rewardIcon, heroPageHTML, heroMini, heroChip, skillIcon, skillLine, goalLine, itemName, pickerHTML, HERO_TABS } from "./hero-view.js?v=20261224i";
+import { db, doc, setDoc, updateDoc, onSnapshot, serverTimestamp } from "./fb.js?v=20261224j";
+import { esc, subId, friendlyError, secOpenFor } from "./common.js?v=20261224j";
+import { computeHero, gameIndex, dayNo, talentState, priceOf, canBuy, petGrows, sectionSkills, maxXp } from "./game.js?v=20261224j";
+import { TALENTS, HEROES, ITEM, ROMAN, METRIC_WORDS } from "./game-config.js?v=20261224j";
+import { talentIcon, rewardIcon, heroPageHTML, heroMini, heroChip, skillIcon, skillLine, goalLine, itemName, pickerHTML, HERO_TABS } from "./hero-view.js?v=20261224j";
 
 const H = { uid: null, view: false, on: false, hero: undefined, awards: null, activity: undefined, exr: {}, subs: {}, results: {}, tests: {}, unsub: {}, src: null, change: () => {}, waiting: new Set() };
 const ui = { slot: "", focus: "", shop: "head", picked: "" };
@@ -61,7 +61,7 @@ export function currentHero() {
   // a unit imported before the game has no index yet: build it from the loaded unit
   const list = units.map((u) => (u.game || !content[u.id] ? u : { ...u, game: gameIndex(u, content[u.id]) }));
   const h = computeHero({ units: list, group: group || {}, exr: H.exr, subs: H.subs, results: H.results, tests: H.tests, hero: H.hero, awards: H.awards, activity: H.activity });
-  const open = (c) => (group?.openUnits || []).includes(c.unit) && (!c.watch || (group?.openSections?.[c.unit] || []).includes(c.key.split("/")[1]));
+  const open = (c) => (group?.openUnits || []).includes(c.unit) && secOpenFor(group, units.find((u) => u.id === c.unit), c.key.split("/")[1]);
   h.chapters = h.chapters.map((c) => ({ ...c, open: open(c) }));
   return h;
 }

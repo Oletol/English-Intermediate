@@ -4,18 +4,18 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword,
   sendPasswordResetEmail, signOut, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, query, orderBy, getDocs,
   serverTimestamp,
-} from "./fb.js?v=20261224i";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261224i";
+} from "./fb.js?v=20261224j";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261224j";
 import {
   esc, renderBlocks, readInput, fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, isAuto,
   isTeacherChecked, wireFlashcards, countWords,
   currentExercises, hasAnswers, talkDone, shortDay, localISO, keepOpen,
-  ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor,
-} from "./common.js?v=20261224i";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224i";
-import { feedbackHTML } from "./writing.js?v=20261224i";
-import "./speaking.js?v=20261224i";
-import { startHero, stopHero, syncHero, renderHeroNav, renderHeroChip, sectionIcon, sectionLine, taskGoals, renderHeroPage, heroInvite, wireHero, countAnswer, saveActivity } from "./hero.js?v=20261224i";
+  ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor, anySecOpen, allSecOpen,
+} from "./common.js?v=20261224j";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224j";
+import { feedbackHTML } from "./writing.js?v=20261224j";
+import "./speaking.js?v=20261224j";
+import { startHero, stopHero, syncHero, renderHeroNav, renderHeroChip, sectionIcon, sectionLine, taskGoals, renderHeroPage, heroInvite, wireHero, countAnswer, saveActivity } from "./hero.js?v=20261224j";
 
 const $ = (s) => document.querySelector(s);
 // Student view for the teacher: index.html?as=<student uid>. The page shows what this student sees,
@@ -263,7 +263,7 @@ function renderNav() {
       return { locked: false, note: st === "submitted" ? "Submitted" : (isWatch(u) && u.subtitle ? esc(u.subtitle) : "") };
   };
   renderUnitNav($("#unit-nav"), { units: S.units.filter((u) => !isWatch(u)), route: route(), num: unitNum,
-    empty: "The course units will appear here.", state: unitState, secIcon: sectionIcon });
+    empty: "The course units will appear here.", state: unitState, secVisible: (u, s) => secOpen(u, s.id), secIcon: sectionIcon });
   renderUnitNav($("#watch-nav"), { units: watch, route: route(), num: unitNum, state: unitState,
     secNum: (u, k) => secCode(u, S.units, k), secVisible: (u, s) => secOpen(u, s.id), secIcon: sectionIcon });
 }
@@ -294,7 +294,7 @@ function renderMain() {
     return;
   }
   if (!unit) {
-    const open = S.units.filter((u) => isOpen(u.id) && u.status !== "soon" && (!isWatch(u) || (u.sections || []).some((s) => secOpen(u, s.id))));
+    const open = S.units.filter((u) => isOpen(u.id) && u.status !== "soon" && anySecOpen(S.group, u));
     document.title = COURSE_TITLE;
     setCrumb(`<b>${esc(COURSE_TITLE)}</b>`);
     $("#unit-bar").innerHTML = "";
@@ -330,7 +330,7 @@ function renderMain() {
     $("#unit-bar").innerHTML = "";
     content.dataset.view = "";
     content.innerHTML = `<header class="page-h"><div class="pe">${esc(unitLbl(unit))}</div><h2>${esc(sec.title)}</h2></header>
-      <div class="locked-msg"><span class="big">${ICON.lock}</span>This episode is not open yet. It will open automatically when your teacher gives you access.</div>`;
+      <div class="locked-msg"><span class="big">${ICON.lock}</span>This ${isWatch(unit) ? "episode" : "section"} is not open yet. It will open automatically when your teacher gives you access.</div>`;
     return;
   }
   const released = isReleased(unit.id);
@@ -342,6 +342,7 @@ function renderMain() {
   // do not re-render while the student is typing (keeps the cursor in place)
   const active = document.activeElement;
   if (content.dataset.view === viewKey && active?.dataset?.item && content.contains(active)) {
+    syncPager(unit, c, sec);
     renderUnitBar(unit, sub, released, res);
     return;
   }
@@ -366,15 +367,16 @@ function renderMain() {
     }, secNo(unit, secIdx), {
       showOld: (b) => hasAnswers(sub.answers, b.id),
       talk: (b) => ({ before: b.for ? "" : goalSlot(b.id), foot: talkFoot(b.id, talkDone(answers, b.id), readOnly || S.view) }),
-    }) + pagerHTML(unit, c, sec);
+    });
   // Keep the page (a recording that is playing, open cards) as it is until something really changes.
   // The student's own typing is on the page already, so only answers that came from the server count.
   const html = page(sub.answers), frame = S.view ? html : page({}) + S.ansVer;
   if (content.dataset.view !== viewKey || S.frame !== frame) {
-    const draw = () => { content.innerHTML = html; };
+    const draw = () => { content.innerHTML = html + (S.pager = pagerHTML(unit, c, sec)); };
     // the same section after a check or new answers: the opened rules stay open
     if ((content.dataset.view || "").startsWith(`${unit.id}/${sec.id}/`)) keepOpen(content, draw); else draw();
   }
+  syncPager(unit, c, sec);
   S.frame = frame;
   content.dataset.view = viewKey;
   content.dataset.unit = unit.id;
@@ -418,7 +420,7 @@ $("#content").addEventListener("click", (e) => {
 });
 
 function pagerHTML(unit, c, sec) {
-  // only sections the student can open (episodes of a series are opened one by one)
+  // only sections the student can open (the teacher may open them one by one)
   const list = c.sections.filter((s) => secOpen(unit, s.id));
   const i = list.indexOf(sec);
   const prev = list[i - 1], next = list[i + 1];
@@ -427,6 +429,13 @@ function pagerHTML(unit, c, sec) {
     ${prev ? `<a class="pg" href="#${unit.id}/${prev.id}"><span class="d">Previous</span><span class="t">${no(prev)} ${esc(prev.title)}</span></a>` : ""}
     ${next ? `<a class="pg next" href="#${unit.id}/${next.id}"><span class="d">Next</span><span class="t">${no(next)} ${esc(next.title)}</span></a>` : ""}
   </nav>`;
+}
+
+// a section opened or closed by the teacher changes only the links below the page, not the page itself
+function syncPager(unit, c, sec) {
+  const html = pagerHTML(unit, c, sec), el = $("#content .pager");
+  if (el && S.pager !== html) el.outerHTML = html;
+  S.pager = html;
 }
 
 function renderUnitBar(unit, sub, released, res) {
@@ -444,7 +453,8 @@ function renderUnitBar(unit, sub, released, res) {
       ? `<div class="ub ub-ret"><b>Your teacher has returned this work for revision${sub.returnedAt?.toDate ? ` (${fmtTime(sub.returnedAt)})` : ""}.</b>
          ${sub.returnNote ? `<span class="ret-note">${esc(sub.returnNote)}</span>` : ""}<span class="muted">Make your changes and submit the unit again.</span></div>` : "";
     html = ret + `<div class="ub"><span id="save-state" class="muted">${sub.dirty ? "Unsaved changes…" : sub.updatedAt ? "Draft saved " + fmtTime(sub.updatedAt) : "Your answers are saved automatically"}</span>
-      ${isWatch(unit) ? "" : `<button class="btn primary" id="submit-unit" ${S.view ? "disabled" : ""}>Submit this unit</button>`}</div>`;
+      ${isWatch(unit) ? "" : !allSecOpen(S.group, unit) ? `<span class="muted">You can submit the unit when all its sections are open.</span>`
+        : `<button class="btn primary" id="submit-unit" ${S.view ? "disabled" : ""}>Submit this unit</button>`}</div>`;
   }
   bar.innerHTML = html;
   $("#submit-unit")?.addEventListener("click", () => submitUnit(unit.id));

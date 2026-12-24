@@ -1,7 +1,7 @@
 // Общие функции: отрисовка упражнений, автопроверка, подсчёт баллов.
 // Используются и студенческой, и преподавательской страницей.
-import { metricsLine } from "./transcribe.js?v=20261224i";
-import { IPA } from "./ipa.js?v=20261224i";
+import { metricsLine } from "./transcribe.js?v=20261224j";
+import { IPA } from "./ipa.js?v=20261224j";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -403,10 +403,14 @@ export function unitLabel(u, units) {
 export function secCode(u, units, k) {
   return isWatch(u) ? `${unitNo(u, units)}${k}` : `${unitNo(u, units)}.${k}`;
 }
-// is this episode open for the group? (ordinary units have no per-section access)
+// Ordinary units: all sections are open together with the unit, unless the teacher opens them one by one
+// (then the unit is listed in groups/{gid}.stepUnits). Episodes are always opened one by one.
+export const bySection = (g, u) => isWatch(u) || !!g?.stepUnits?.includes(u?.id);
 // an episode (or film) marked "status": "soon" is still being prepared: listed, but never opened
 export const secSoon = (u, secId) => (u?.sections || []).some((s) => s.id === secId && s.status === "soon");
-export const secOpenFor = (g, u, secId) => !isWatch(u) || (!secSoon(u, secId) && !!g?.openSections?.[u.id]?.includes(secId));
+export const secOpenFor = (g, u, secId) => !bySection(g, u) || (!secSoon(u, secId) && !!g?.openSections?.[u.id]?.includes(secId));
+export const anySecOpen = (g, u) => !bySection(g, u) || (u.sections || []).some((s) => secOpenFor(g, u, s.id));
+export const allSecOpen = (g, u) => !bySection(g, u) || (u.sections || []).every((s) => secSoon(u, s.id) || secOpenFor(g, u, s.id));
 export const LOGO = (teacher = false) => `<img class="logo" src="img/${teacher ? "logo-teacher" : "logo"}.svg" alt="" width="36" height="36">`;
 
 // Форма входа / регистрации / восстановления пароля (общая разметка)

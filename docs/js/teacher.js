@@ -4,22 +4,22 @@ import {
   auth, db, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut,
   doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, collection, query, where, orderBy,
   writeBatch, arrayUnion, arrayRemove, serverTimestamp,
-} from "./fb.js?v=20261224i";
-import { COURSE_TITLE } from "./firebase-config.js?v=20261224i";
+} from "./fb.js?v=20261224j";
+import { COURSE_TITLE } from "./firebase-config.js?v=20261224j";
 import {
   esc, renderBlocks, renderExercise, exercisesOf, isAuto, gradeAuto, buildResult, keyText, norm,
   fmtTime, friendlyError, authFormHTML, wireAuthForm, subId, KIND_LABEL, isTeacherChecked, gradeExercise, wireFlashcards, isManual,
-  ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor, readInput, countWords,
+  ICON, isWatch, unitNo, unitLabel, secCode, secOpenFor, bySection, secSoon, readInput, countWords,
   currentExercises, hasAnswers, talksOf, talkDone, shortDay, keepOpen,
-} from "./common.js?v=20261224i";
-import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224i";
-import { loadVocab, grammarCheck, vocabProfile, taskVocabulary, textLevel, unitGrammar, grammarUsed, GRAMMAR, feedbackHTML, sleep } from "./writing.js?v=20261224i";
-import { aiCheck, aiReady, aiSettings, saveAiSettings, endpoint, PROVIDERS, listModels, testAi } from "./ai-check.js?v=20261224i";
-import "./speaking.js?v=20261224i";
-import { metricsLine } from "./transcribe.js?v=20261224i";
-import { startHero, stopHero, syncHero, sectionIcon, sectionLine, taskGoals } from "./hero.js?v=20261224i";
-import { gameIndex } from "./game.js?v=20261224i";
-import { viewHeroes, heroHandlers, heroTalentClick, refreshHeroes, ensureGameIndex } from "./hero-teacher.js?v=20261224i";
+} from "./common.js?v=20261224j";
+import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224j";
+import { loadVocab, grammarCheck, vocabProfile, taskVocabulary, textLevel, unitGrammar, grammarUsed, GRAMMAR, feedbackHTML, sleep } from "./writing.js?v=20261224j";
+import { aiCheck, aiReady, aiSettings, saveAiSettings, endpoint, PROVIDERS, listModels, testAi } from "./ai-check.js?v=20261224j";
+import "./speaking.js?v=20261224j";
+import { metricsLine } from "./transcribe.js?v=20261224j";
+import { startHero, stopHero, syncHero, sectionIcon, sectionLine, taskGoals } from "./hero.js?v=20261224j";
+import { gameIndex } from "./game.js?v=20261224j";
+import { viewHeroes, heroHandlers, heroTalentClick, refreshHeroes, ensureGameIndex } from "./hero-teacher.js?v=20261224j";
 
 const $ = (s) => document.querySelector(s);
 const ls = {
@@ -95,7 +95,7 @@ onAuthStateChanged(auth, async (user) => {
   $("#me-email").textContent = user.email;
 
   T.unsub.push(onSnapshot(collection(db, "groups"), (snap) => {
-    T.groups = snap.docs.map((d) => ({ id: d.id, openUnits: [], releasedUnits: [], releasedEx: {}, feedbackEx: {}, openSections: {}, tests: {}, ...d.data() }))
+    T.groups = snap.docs.map((d) => ({ id: d.id, openUnits: [], releasedUnits: [], releasedEx: {}, feedbackEx: {}, openSections: {}, stepUnits: [], tests: {}, ...d.data() }))
       .sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id));
     if (!T.groups.find((g) => g.id === T.gid)) T.gid = T.groups[0]?.id || "";
     fillCtx(); subscribeCtx(); render();
@@ -194,6 +194,8 @@ const unitNum = (u) => unitNo(u, T.units);
 const unitLbl = (u) => unitLabel(u, T.units);
 const secNo = (u, k) => secCode(u, T.units, k);
 
+const nOpenSecs = (g, u) => (g.openUnits.includes(u.id) ? (u.sections || []).filter((s) => secOpenFor(g, u, s.id)).length : 0);
+
 function renderNav() {
   const r = route();
   $("#tool-nav").innerHTML = TOOLS.map((t) => `<a class="sb-item ${r.tool === t.id ? "on" : ""}" href="#tools/${t.id}">
@@ -205,8 +207,8 @@ function renderNav() {
       if (u.status === "soon") return { locked: false, note: "Coming soon", noteClass: "lock" };
       if (!g) return { locked: false, note: "" };
       if (g.releasedUnits.includes(u.id)) return { locked: false, note: `✓ Results released · ${esc(g.name)}`, noteClass: "good" };
-      if (isWatch(u)) {
-        const nOpen = g.openUnits.includes(u.id) ? (u.sections || []).filter((s) => secOpenFor(g, u, s.id)).length : 0;
+      if (bySection(g, u)) {
+        const nOpen = nOpenSecs(g, u);
         return nOpen ? { locked: false, note: `${nOpen} of ${(u.sections || []).length} open for ${esc(g.name)}`, noteClass: "good" }
                      : { locked: false, note: `Closed for ${esc(g.name)}`, noteClass: "lock" };
       }
@@ -382,7 +384,7 @@ function unitViewKey(r) {
   const who = viewWho();
   return JSON.stringify([u.id, r.section || "", T.gid, u.status, (u.sections || []).map((s) => s.status || ""), who,
     T.students.map((s) => s.uid + ":" + s.name), !!g?.openUnits?.includes(u.id), !!g?.releasedUnits?.includes(u.id),
-    g?.releasedEx?.[u.id] || [], g?.feedbackEx?.[u.id] || [], g?.openSections?.[u.id] || [],
+    g?.releasedEx?.[u.id] || [], g?.feedbackEx?.[u.id] || [], g?.openSections?.[u.id] || [], bySection(g, u),
     T.exr?.[who]?.unitId === u.id ? T.exr[who].feedbackAt || {} : {}]);
 }
 function patchUnit() {
@@ -721,18 +723,55 @@ function accessBar(u, g, secId) {
         <span class="pill ${on ? "on" : "off"}">${on ? "open" : "closed"}</span></span>
       <span class="row"><button class="btn small ${on ? "" : "good"}" data-act="toggle-sec" data-unit="${esc(u.id)}" data-sec="${esc(sec.id)}">${on ? "Close this episode" : "Open this episode for the group"}</button></span></div>` : "";
   }
-  const open = g.openUnits.includes(u.id), rel = g.releasedUnits.includes(u.id);
+  const open = g.openUnits.includes(u.id), rel = g.releasedUnits.includes(u.id), step = bySection(g, u);
+  const sec = (u.sections || []).find((s) => s.id === secId), on = !!sec && open && secOpenFor(g, u, sec.id);
+  const secBar = sec && sec.status !== "soon" ? `<div class="ub"><span>This section: <span class="pill ${on ? "on" : "off"}">${on ? "open" : "closed"}</span></span>
+    <span class="row"><button class="btn small ${on ? "" : "good"}" data-act="toggle-sec" data-unit="${esc(u.id)}" data-sec="${esc(sec.id)}">${on ? "Close this section" : "Open this section for the group"}</button></span></div>` : "";
   return `<div class="ub"><span>Group <b>${esc(g.name)}</b>:
-      <span class="pill ${open ? "on" : "off"}">${open ? "open" : "closed"}</span>
+      <span class="pill ${open ? "on" : "off"}">${open ? (step ? secCount(g, u) : "open") : "closed"}</span>
       <span class="pill ${rel ? "on" : "off"}">${rel ? "results released" : "results hidden"}</span></span>
     <span class="row">
       <button class="btn small" data-act="toggle-open" data-unit="${esc(u.id)}">${open ? "Close for the group" : "Open for the group"}</button>
+      ${stepButton(u, step)}
       ${rel ? `<button class="btn small danger" data-act="unrelease" data-unit="${esc(u.id)}">Hide results</button>`
             : `<button class="btn small good" data-act="release" data-unit="${esc(u.id)}" ${open ? "" : "disabled"}>Check &amp; release results</button>`}
-    </span></div>`;
+    </span></div>${secBar}`;
+}
+// ordinary units: the whole unit at once or section by section
+const secCount = (g, u) => `${nOpenSecs(g, u)} of ${(u.sections || []).length} sections open`;
+const stepButton = (u, step) => ((u.sections || []).length < 2 ? "" : step
+  ? `<button class="btn small" data-act="steps-off" data-unit="${esc(u.id)}">Open all sections</button>`
+  : `<button class="btn small" data-act="steps-on" data-unit="${esc(u.id)}">Section by section</button>`);
+
+// "Section by section": the sections where the group has already worked stay open (answers, checked tasks
+// or dates); if there are none, the first section is open. The answers are never deleted.
+async function startSteps(unitId) {
+  await guard(async () => {
+    const g = group(), u = T.units.find((x) => x.id === unitId);
+    const { content } = await loadUnitData(unitId, true);
+    const answers = (await getDocs(query(collection(db, "submissions"), where("groupId", "==", g.id), where("unitId", "==", unitId)))).docs.map((d) => d.data().answers);
+    const seen = (id) => [g.releasedEx, g.feedbackEx].some((x) => x?.[unitId]?.includes(id)) || Object.values(g.dates?.[unitId]?.[id] || {}).some(Boolean)
+      || answers.some((a) => hasAnswers(a, id) || String(a?._speech?.[id] ?? "").trim());
+    const started = new Set((content?.sections || []).filter((s) => (s.blocks || []).some((b) => b.id && seen(b.id))).map((s) => s.id));
+    const secs = (u.sections || []).filter((s) => !secSoon(u, s.id));
+    const keep = secs.some((s) => started.has(s.id)) ? secs.filter((s) => started.has(s.id)) : secs.slice(0, 1);
+    const shut = secs.filter((s) => !keep.includes(s));
+    const names = (list) => list.map((s) => s.title).join(", ");
+    if (!confirm(`Open “${u.title}” section by section for the group “${g.name}”?\nStudents in the group: ${T.students.length}.\n\nOpen: ${names(keep)}.${shut.length ? `\nClosed until you open them: ${names(shut)}.` : "\nThe group has already worked in every section, so nothing is closed now. Close the sections you want."}\n\nThe answers are kept in any case.`)) return;
+    await updateDoc(doc(db, "groups", g.id), { stepUnits: arrayUnion(unitId), openUnits: arrayUnion(unitId), [`openSections.${unitId}`]: keep.map((s) => s.id) });
+  });
 }
 
 // ================================================================== Access & results
+// one row per section of a unit that is opened section by section
+function secRows(u, g, open) {
+  return (u.sections || []).map((s, k) => {
+    const on = open && secOpenFor(g, u, s.id);
+    return `<tr><td class="num">${esc(secNo(u, k + 1))}</td><td><a href="#${esc(u.id)}/${esc(s.id)}">${esc(s.title)}</a></td>
+      <td>${s.status === "soon" ? `<span class="pill off">coming soon</span>` : `<span class="pill ${on ? "on" : "off"}">${on ? "open" : "closed"}</span>
+        <button class="btn small" data-act="toggle-sec" data-unit="${esc(u.id)}" data-sec="${esc(s.id)}">${on ? "Close" : "Open"}</button>`}</td><td></td></tr>`;
+  }).join("");
+}
 function viewAccess() {
   const g = group();
   const head = pageHead("Teaching tools", "Access &amp; results",
@@ -754,17 +793,19 @@ function viewAccess() {
       }).join("");
       return `<tr class="sel"><td class="num">${esc(unitNum(u))}</td><td colspan="3"><b>${esc(u.title)}</b>${u.subtitle ? ` <span class="muted">· ${esc(u.subtitle)}</span>` : ""}${soon ? ` <span class="pill off">coming soon</span>` : ""}</td></tr>${eps}`;
     }
-    return `<tr>
+    const step = !soon && bySection(g, u);
+    return `<tr class="${step ? "sel" : ""}">
       <td class="num">${unitNum(u)}</td>
       <td><a href="#${esc(u.id)}">${esc(u.title)}</a></td>
-      <td>${soon ? `<span class="pill off">coming soon</span>` : `<span class="pill ${open ? "on" : "off"}">${open ? "open" : "closed"}</span>
-        <button class="btn small" data-act="toggle-open" data-unit="${esc(u.id)}">${open ? "Close" : "Open"}</button>`}</td>
+      <td>${soon ? `<span class="pill off">coming soon</span>` : `<span class="pill ${open ? "on" : "off"}">${open ? (step ? secCount(g, u) : "open") : "closed"}</span>
+        <button class="btn small" data-act="toggle-open" data-unit="${esc(u.id)}">${open ? "Close" : "Open"}</button>
+        ${stepButton(u, step)}`}</td>
       <td>${soon ? "" : `<span class="pill ${rel ? "on" : "off"}">${rel ? "released" : "hidden"}</span>
         ${rel
           ? `<button class="btn small" data-act="release" data-unit="${esc(u.id)}" title="Re-check, e.g. for work submitted late">Re-check</button>
              <button class="btn small danger" data-act="unrelease" data-unit="${esc(u.id)}">Hide</button>`
           : `<button class="btn small good" data-act="release" data-unit="${esc(u.id)}" ${open ? "" : "disabled"}>Check &amp; release</button>`}`}</td>
-    </tr>`;
+    </tr>${step ? secRows(u, g, open) : ""}`;
   }).join("");
   return head + `
   <div class="box"><b>Group: ${esc(g.name)}</b> <span class="muted">(code <code>${esc(g.id)}</code>)</span><br>
@@ -806,8 +847,14 @@ document.addEventListener("click", (e) => {
   const handlers = {
     ...heroHandlers(b, { guard, toast, render, students: T.students, select: setStudent }),
     "toggle-sec": () => guard(async () => {
-      const g = group(), s = b.dataset.sec;
-      const on = g.openUnits.includes(u) && secOpenFor(g, T.units.find((x) => x.id === u), s);
+      const g = group(), s = b.dataset.sec, un = T.units.find((x) => x.id === u);
+      const on = g.openUnits.includes(u) && secOpenFor(g, un, s);
+      if (!bySection(g, un)) {
+        // the first section opened or closed on its own: from now on this unit goes section by section
+        const list = on ? (un.sections || []).map((x) => x.id).filter((x) => x !== s) : [s];
+        await updateDoc(doc(db, "groups", T.gid), { stepUnits: arrayUnion(u), openUnits: arrayUnion(u), [`openSections.${u}`]: list });
+        return;
+      }
       await updateDoc(doc(db, "groups", T.gid), on
         ? { [`openSections.${u}`]: arrayRemove(s) }
         : { [`openSections.${u}`]: arrayUnion(s), openUnits: arrayUnion(u) });
@@ -816,6 +863,8 @@ document.addEventListener("click", (e) => {
       const open = group().openUnits.includes(u);
       await updateDoc(doc(db, "groups", T.gid), { openUnits: open ? arrayRemove(u) : arrayUnion(u) });
     }),
+    "steps-on": () => startSteps(u),
+    "steps-off": () => guard(async () => updateDoc(doc(db, "groups", T.gid), { stepUnits: arrayRemove(u), openUnits: arrayUnion(u), [`openSections.${u}`]: [] })),
     "release": () => releaseUnit(T.gid, u),
     "practice-clear": () => { delete T.practice[practiceKey(u)]; render(true); },
     "date-today": () => setDates({ [`dates.${u}.${b.dataset.ex}.${b.dataset.kind}`]: todayISO() }),
@@ -1253,7 +1302,7 @@ async function moveStudent(uid, from, to) {
   const COLLS = ["submissions", "exerciseResults", "results", "testAttempts", "testResults"];
   const snaps = await Promise.all(COLLS.map((c) => getDocs(query(collection(db, c), where("uid", "==", uid)))));
   const gFrom = T.groups.find((g) => g.id === from), gTo = T.groups.find((g) => g.id === to);
-  const units = new Set(), tests = new Set();
+  const units = new Set(), tests = new Set(), stepped = [];
   const batch = writeBatch(db);
   let moved = 0;
   snaps.forEach((s, i) => s.docs.forEach((d) => {
@@ -1269,6 +1318,15 @@ async function moveStudent(uid, from, to) {
     const upd = {};
     if (gFrom.openUnits.length) upd.openUnits = arrayUnion(...gFrom.openUnits);
     for (const [u, sec] of Object.entries(gFrom.openSections || {})) if (sec?.length) upd[`openSections.${u}`] = arrayUnion(...sec);
+    for (const u of T.units.filter((x) => !isWatch(x) && gFrom.openUnits.includes(x.id))) {
+      const key = `openSections.${u.id}`, here = gTo.openUnits.includes(u.id), ids = (u.sections || []).map((s) => s.id);
+      if (bySection(gFrom, u)) {
+        // the new group has the whole unit open: it stays so; closed there: the unit opens with the same sections
+        if (here && !bySection(gTo, u)) delete upd[key];
+        else if (!here) { stepped.push(u.id); upd[key] = gFrom.openSections?.[u.id] || []; }
+      } else if (bySection(gTo, u) && ids.length) upd[key] = arrayUnion(...ids);
+    }
+    if (stepped.length) upd.stepUnits = arrayUnion(...stepped);
     for (const u of units) {
       const ex = gFrom.releasedEx?.[u] || [], fb = gFrom.feedbackEx?.[u] || [];
       if (ex.length) upd[`releasedEx.${u}`] = arrayUnion(...ex);
