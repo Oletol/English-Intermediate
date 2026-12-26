@@ -15,7 +15,7 @@ import {
 import { initShell, renderUnitNav, wireUnitNav } from "./shell.js?v=20261224j";
 import { feedbackHTML } from "./writing.js?v=20261224j";
 import "./speaking.js?v=20261224j";
-import { startHero, stopHero, syncHero, renderHeroNav, renderHeroChip, sectionIcon, sectionLine, taskGoals, renderHeroPage, heroInvite, wireHero, countAnswer, saveActivity } from "./hero.js?v=20261224j";
+import { startHero, stopHero, syncHero, renderHeroNav, renderHeroChip, sectionIcon, sectionLine, taskGoals, renderHeroPage, heroInvite, wireHero, countAnswer, saveActivity } from "./hero.js?v=20261226a";
 
 const $ = (s) => document.querySelector(s);
 // Student view for the teacher: index.html?as=<student uid>. The page shows what this student sees,

@@ -3,7 +3,7 @@ import { db, doc, getDoc, getDocs, setDoc, updateDoc, collection, query, where, 
 import { esc } from "./common.js?v=20261224j";
 import { computeHero, gameIndex } from "./game.js?v=20261224j";
 import { INDEX_V, HEROES, SCHOOLS, RELICS, XP } from "./game-config.js?v=20261224j";
-import { portrait, questRow, talentsPage, characterPage } from "./hero-view.js?v=20261224j";
+import { portrait, questRow, talentsPage, characterPage } from "./hero-view.js?v=20261226a";
 
 const HT = { key: "", at: 0, loading: false, error: "", rows: [], sel: "", focus: "" };
 export const refreshHeroes = () => { HT.key = ""; };

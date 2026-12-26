@@ -69,59 +69,78 @@ const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 const FIT = {
   "elf-f": {
     cape: [62, 123, 405, 627], chest: [202, 106, 136, 208], belt: [214, 229, 112, 65],
-    shoulders: [[164, 119, 78, 72, -6], [302, 121, 71, 69, 8, true]], arms: [[111, 217, 46, 79, 100], [351, 258, 45, 103, -19]],
-    head: [246, 16, 76, 22, -4], charm: [241, 122, 61, 83], ring: [391.5, 389, 10.5, 9, 16], tome: [370.5, 378, 27, 110, 7],
-    bootsGold: [[129, 584, 100, 204, 1], [272, 589, 100, 211, -1, true]], bootsSilver: [[135, 584, 92, 204, 1], [279, 589, 92, 211, -1, true]],
+    shoulders: [[164, 119, 78, 72, -6], [302, 121, 71, 69, 8, true]], arms: [[114, 215, 47, 82, 99], [347, 251, 48, 112, -20]],
+    head: [241, 15, 75, 22, -4], charm: [241, 122, 61, 83], ring: [391.5, 389, 10.5, 9, 16], tome: [370.5, 378, 27, 110, 7],
+    legs: [[195, 597, 100, 788, 6], [308, 598, 101, 800, -2]],
   },
   "elf-m": {
-    cape: [48, 112, 440, 640], chest: [188, 112, 172, 208], belt: [198, 296, 152, 60],
-    shoulders: [[142, 118, 92, 84, -6], [312, 120, 88, 82, 8, true]], arms: [[108, 212, 54, 84, 98], [362, 262, 52, 104, -14]],
-    head: [214, 13, 84, 24, -7], charm: [240, 116, 62, 84], ring: [391, 392, 11, 9, 16], tome: [372, 380, 27, 110, 7],
-    bootsGold: [[120, 566, 108, 222, 2], [264, 570, 108, 230, -2, true]], bootsSilver: [[126, 566, 100, 222, 2], [271, 570, 100, 230, -2, true]],
+    cape: [48, 112, 440, 640], chest: [188, 112, 172, 208], belt: [198, 291, 140, 60],
+    shoulders: [[142, 118, 92, 84, -6], [312, 120, 88, 82, 8, true]], arms: [[108, 215, 61, 90, 98], [344, 254, 64, 114, -17]],
+    head: [225, 15, 84, 24, -7], charm: [240, 116, 62, 84], ring: [391, 392, 11, 9, 16], tome: [372, 380, 27, 110, 7],
+    legs: [[185, 596, 105, 789, 3], [308, 597, 104, 800, -2]],
   },
   "mage-f": {
     weapon: [22, -58], pet: [22, 0],
     cape: [66, 130, 405, 624], chest: [202, 112, 134, 200], belt: [212, 230, 114, 64],
-    shoulders: [[164, 124, 76, 70, -6], [299, 124, 72, 70, 8, true]], arms: [[123, 202, 44, 78, 143], [342, 274, 44, 92, -33]],
-    head: [234, 27, 66, 22, 0], charm: [239, 126, 61, 83], ring: [404, 392, 10.5, 9, -20], tome: [390, 338, 27, 110, 7],
-    bootsGold: [[148, 576, 98, 222, 2], [286, 574, 100, 226, -3, true]], bootsSilver: [[154, 576, 92, 222, 2], [292, 574, 92, 226, -3, true]],
+    shoulders: [[164, 124, 76, 70, -6], [299, 124, 72, 70, 8, true]], arms: [[119, 196, 46, 80, 144], [338, 262, 46, 101, -30]],
+    head: [234, 27, 66, 22, 0], charm: [239, 126, 61, 83], ring: [404, 392, 10.5, 9, -20], tome: [426, 317, 25, 96, -110],
+    legs: [[192, 578, 95, 796, 3], [317, 579, 95, 797, -4]],
   },
   "mage-m": {
     weapon: [0, 31], pet: [30, 0],
     cape: [51, 118, 440, 640], chest: [195, 118, 152, 200], belt: [203, 290, 138, 58],
-    shoulders: [[154, 126, 84, 78, -6], [304, 126, 82, 76, 8, true]], arms: [[112, 233, 48, 78, 87], [364, 280, 48, 84, -39]],
-    head: [242, 28, 56, 19, 0], charm: [241, 118, 62, 84], ring: [427, 376, 10, 9, -35], tome: [418, 330, 27, 110, 7],
-    bootsGold: [[122, 553, 110, 241, 3], [270, 551, 110, 231, -2, true]], bootsSilver: [[128, 553, 103, 241, 3], [276, 551, 103, 231, -2, true]],
+    shoulders: [[154, 126, 84, 78, -6], [304, 126, 82, 76, 8, true]], arms: [[105, 231, 55, 83, 84], [355, 268, 55, 92, -35]],
+    head: [242, 28, 56, 19, 0], charm: [241, 118, 62, 84], ring: [427, 376, 10, 9, -35], tome: [444, 302, 25, 96, -110],
+    legs: [[198, 558, 105, 795, 7], [310, 558, 104, 782, -1]],
   },
   "dragonkin-f": {
     weapon: [-7, 36], pet: [44, 0],
-    cape: [66, 136, 405, 622], chest: [202, 116, 136, 204], belt: [217, 232, 114, 64],
-    shoulders: [[158, 130, 78, 72, -6], [298, 130, 74, 70, 8, true]], arms: [[113, 245, 46, 84, 79], [355, 281, 46, 88, -42]],
-    head: [239, 40, 62, 20, 0], charm: [240, 124, 61, 83], ring: [431, 378, 10, 9, -35], tome: [418, 328, 27, 110, 7],
-    bootsGold: [[138, 557, 102, 235, 6], [303, 557, 102, 235, -6, true]], bootsSilver: [[144, 557, 95, 235, 6], [309, 557, 95, 235, -6, true]],
+    cape: [66, 136, 405, 622], chest: [202, 116, 136, 204], belt: [219, 232, 109, 64],
+    shoulders: [[157, 132, 78, 72, -6], [302, 132, 74, 70, 8, true]], arms: [[107, 236, 54, 88, 73], [351, 272, 54, 89, -40]],
+    head: [239, 40, 62, 20, 0], charm: [240, 124, 61, 83], ring: [431, 378, 10, 9, -35], tome: [447, 304, 25, 96, -110],
+    legs: [[189, 564, 101, 796, 7], [336, 564, 101, 796, -5]],
   },
   "dragonkin-m": {
     weapon: [-8, 44], pet: [44, 0],
     cape: [47, 124, 440, 640], chest: [181, 124, 172, 208], belt: [194, 282, 146, 60],
-    shoulders: [[143, 132, 92, 84, -6], [304, 132, 90, 82, 8, true]], arms: [[103, 250, 54, 88, 84], [370, 283, 52, 100, -28]],
+    shoulders: [[143, 132, 92, 84, -6], [304, 132, 90, 82, 8, true]], arms: [[99, 242, 62, 92, 81], [359, 271, 65, 112, -23]],
     head: [232, 36, 65, 20, 0], charm: [236, 122, 62, 84], ring: [415, 418, 11, 9, 16], tome: [397, 404, 27, 110, 7],
-    bootsGold: [[126, 563, 112, 231, 5], [288, 563, 112, 231, -5, true]], bootsSilver: [[132, 563, 105, 231, 5], [294, 563, 105, 231, -5, true]],
+    legs: [[194, 569, 112, 795, 6], [331, 569, 111, 795, -5]],
   },
   "foxfolk-f": {
     weapon: [10, 33], pet: [0, 0],
     cape: [60, 148, 405, 612], chest: [197, 126, 138, 202], belt: [212, 236, 112, 64],
-    shoulders: [[170, 138, 74, 70, -6], [296, 138, 70, 68, 8, true]], arms: [[131, 241, 46, 80, 84], [337, 264, 46, 88, -54]],
-    head: [242, 48, 60, 20, -14], charm: [235, 136, 61, 83], ring: [430, 362, 10, 9, -40], tome: [411, 310, 27, 110, 7],
-    bootsGold: [[108, 577, 98, 221, 9], [256, 577, 98, 219, 0, true]], bootsSilver: [[114, 577, 91, 221, 9], [262, 577, 91, 219, 0, true]],
+    shoulders: [[170, 143, 74, 70, -6], [295, 144, 70, 68, 8, true]], arms: [[125, 238, 50, 84, 81], [339, 261, 53, 92, -48]],
+    head: [242, 48, 60, 20, -14], charm: [235, 136, 61, 83], ring: [430, 362, 10, 9, -40], tome: [444, 287, 25, 96, -110],
+    legs: [[174, 584, 98, 796, 10], [289, 584, 97, 794, 2]],
   },
   "foxfolk-m": {
     weapon: [3, 58], pet: [0, 0],
-    cape: [27, 150, 440, 612], chest: [174, 140, 142, 200], belt: [187, 304, 124, 56],
-    shoulders: [[143, 146, 78, 74, -6], [271, 146, 76, 72, 8, true]], arms: [[110, 262, 48, 80, 80], [343, 263, 48, 88, -62]],
-    head: [226, 56, 60, 20, 8], charm: [222, 144, 62, 84], ring: [446, 314, 10, 9, -60], tome: [424, 216, 27, 110, 7],
-    bootsGold: [[112, 581, 102, 213, 5], [264, 581, 102, 211, -4, true]], bootsSilver: [[118, 581, 95, 213, 5], [270, 581, 95, 211, -4, true]],
+    cape: [27, 150, 440, 612], chest: [174, 140, 142, 200], belt: [191, 297, 114, 56],
+    shoulders: [[143, 150, 78, 74, -6], [278, 150, 76, 72, 8, true]], arms: [[105, 253, 54, 84, 64], [339, 252, 52, 91, -63]],
+    head: [226, 56, 60, 20, 8], charm: [222, 144, 62, 84], ring: [446, 314, 10, 9, -60], tome: [437, 258, 26, 90, -92],
+    legs: [[172, 592, 97, 795, 5], [292, 592, 98, 795, -3]],
   },
 };
+// Shaft centre and width multiplier for Woodland, Moonlight, Amethyst and Ember.
+const BOOT_PROFILES = [[0.635, 1], [0.615, 0.98], [0.625, 0.96], [0.64, 0.96]];
+
+// Each leg gives [shin centre, seam height, boot width, sole height, tilt].
+// Place the seam inside the opaque shaft, below the lowest point of the cuff.
+// The centre of the shaft is offset from the toe, even on a mirrored boot.
+function bootBox([shin, seam, width, sole, angle], side, set) {
+  const [centre, scale] = BOOT_PROFILES[set];
+  const w = width * scale;
+  const seamFraction = 0.16;
+  const h = (sole - seam) / (1 - seamFraction);
+  const rise = (0.5 - seamFraction) * h;
+  const radians = angle * Math.PI / 180;
+  const offset = (centre - 0.5) * w * (side ? -1 : 1);
+  const x = shin - w / 2 - offset * Math.cos(radians) - rise * Math.sin(radians);
+  const y = seam - h / 2 - offset * Math.sin(radians) + rise * Math.cos(radians);
+  return [x, y, w, h, angle, side === 1];
+}
+
 function figure(who) {
   const { hero, gear } = who;
   const F = FIT[hero], [wx, wy] = F.weapon || [0, 0], sel = (k) => (gear[k] === undefined ? null : ITEM[`${k}:${gear[k]}`]);
@@ -137,20 +156,22 @@ function figure(who) {
   const w = sel("weapon"), boots = sel("boots"), tome = sel("tome"), pet = sel("friend");
   let weapon = `<span class="shaft walkingStick"></span>`;
   if (w) {
-    const j = w.j;
-    if ([4, 10, 12, 13].includes(j)) weapon = `<span class="shaft"></span>` + part(w, [43, 32, 94, 152], "enchanted");
-    else if (j === 0) weapon = part(w, [47.3, 25, 103, 198], "heldQuill");
+    // Keep the grip in place when a raised hand leaves less room above it.
+    const j = w.j, lift = Math.max(0, -wy);
+    if ([4, 10, 12, 13].includes(j)) weapon = `<span class="shaft"></span>` + part(w, [43, 32 + lift, 94, 152 - lift], "enchanted");
+    else if (j === 0) weapon = part(w, [47.3, 25 + lift, 103, 198 - lift], "heldQuill");
     else if (j === 2) weapon = part(w, [89.5 - 53.75 * 2.64, 241 - 46 * 2.64, 78 * 2.64, 112 * 2.64, 30, true]);
-    else if (j === 6) weapon = part(w, [14, 14, 152, 742]);
+    else if (j === 6) weapon = part(w, [14, 14 + lift, 152, 742 - Math.abs(wy)]);
     else if (j === 8) weapon = part(w, [-20, 55, 218, 237]);
     else if ([1, 3, 5, 11].includes(j)) weapon = part(w, [33, j === 1 ? 195 : 170, 113, j === 1 ? 266 : 380]) + (j === 5 ? part(w, [268 - wx, 62 - wy, 94, 320, 26, true]) : "");
-    else weapon = part(w, [12, 20, 155, 262]);
+    else weapon = part(w, [12, 20 + lift, 155, 262 - lift]);
   }
-  const bootBoxes = boots && (metal(boots) === "moonRim" ? F.bootsSilver : F.bootsGold);
+  const [left, right] = F.legs.map((leg) => leg[1] / 8 + "%");
+  const trim = boots ? ` style="clip-path:polygon(0 0,100% 0,100% ${right},50% ${right},50% ${left},0 ${left})"` : "";
   return `<div class="doll ${hero}" aria-hidden="true" style="--rig:url(${url(HEROES[hero].img)})">
-    ${layer("cape")}<span class="grip" style="transform:translate(${wx / 5.33333}%,${wy / 8}%)">${weapon}</span><span class="baseElf ${boots ? "fittedFeet" : ""}"></span>
+    ${layer("cape")}<span class="grip" style="transform:translate(${wx / 5.33333}%,${wy / 8}%)">${weapon}</span><span class="baseElf"${trim}></span>
     ${w?.j === 0 ? `<span class="quillGrip"></span>` : ""}
-    ${boots ? bootBoxes.map((b) => part(boots, b, metal(boots))).join("") : ""}
+    ${boots ? F.legs.map((leg, side) => part(boots, bootBox(leg, side, boots.j), metal(boots))).join("") : ""}
     ${layer("chest")}${layer("belt")}${layer("shoulders")}${layer("arms")}${layer("head")}${layer("charm")}
     ${tome ? `<span class="part layer-tome" style="left:${F.tome[0] / 5.33333}%;top:${F.tome[1] / 8}%;width:${F.tome[2] / 5.33333}%;height:${F.tome[3] / 8}%;transform:rotate(${F.tome[4]}deg)"><i class="piece" style="background-image:url(${url("spines")});background-size:559.82% 100%;background-position:${tome.j ? 76.408 : 23.592}% 0"></i></span><span class="overBook"></span>` : ""}
     ${layer("ring", "enchanted")}

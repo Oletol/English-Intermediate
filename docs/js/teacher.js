@@ -17,9 +17,9 @@ import { loadVocab, grammarCheck, vocabProfile, taskVocabulary, textLevel, unitG
 import { aiCheck, aiReady, aiSettings, saveAiSettings, endpoint, PROVIDERS, listModels, testAi } from "./ai-check.js?v=20261224j";
 import "./speaking.js?v=20261224j";
 import { metricsLine } from "./transcribe.js?v=20261224j";
-import { startHero, stopHero, syncHero, sectionIcon, sectionLine, taskGoals } from "./hero.js?v=20261224j";
+import { startHero, stopHero, syncHero, sectionIcon, sectionLine, taskGoals } from "./hero.js?v=20261226a";
 import { gameIndex } from "./game.js?v=20261224j";
-import { viewHeroes, heroHandlers, heroTalentClick, refreshHeroes, ensureGameIndex } from "./hero-teacher.js?v=20261224j";
+import { viewHeroes, heroHandlers, heroTalentClick, refreshHeroes, ensureGameIndex } from "./hero-teacher.js?v=20261226a";
 
 const $ = (s) => document.querySelector(s);
 const ls = {

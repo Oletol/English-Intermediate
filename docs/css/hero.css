@@ -63,7 +63,6 @@
 /* worn items follow the body (shapes from Dayline) */
 .layer-belt.sunRim .piece{clip-path:polygon(0 11%,4% 16%,8% 19.5%,16% 22%,25% 24%,31% 24%,34% 22%,36% 20%,38% 19%,62% 19%,65% 20%,68% 23%,71% 21%,75% 21%,80% 22.5%,87% 21%,93% 18.5%,97% 16%,100% 11%,100% 100%,0 100%)}
 .layer-belt.moonRim .piece{clip-path:polygon(0 11%,5% 13%,9% 17%,18% 20%,29% 22%,36% 23%,40% 19%,46% 16%,52% 15%,58% 17%,64% 22%,68% 21%,76% 21%,85% 20%,92% 17%,96% 14%,100% 10%,100% 100%,0 100%)}
-.baseElf.fittedFeet{clip-path:polygon(0 0,100% 0,100% 77%,0 77%)}
 .layer-boots.sunRim .piece{clip-path:polygon(0 0,30% 0,33% 8%,36% 9%,41% 10%,45% 10.2%,52% 7.9%,60% 5.7%,71% 3.8%,82% 2.9%,92% 3%,100% 3.8%,100% 100%,0 100%)}
 .layer-boots.moonRim .piece{clip-path:polygon(0 0,28% 0,31% 7%,34% 8.5%,39% 9.5%,44% 10%,50% 9.1%,56% 8%,66% 6.5%,80% 5.1%,91% 4.6%,100% 4.8%,100% 100%,0 100%)}
 .heldQuill .piece{clip-path:polygon(25% 63%,26% 50%,31% 39%,41% 28%,53% 18%,68% 9%,76% 5%,83% 3%,85% 6%,84% 13%,80% 25%,74% 37%,67% 49%,56% 63%,50% 71%,46% 83%,46% 100%,36% 100%,35% 77%,27% 68%)}
@@ -89,32 +88,25 @@
 .shaft{left:15.65%;top:19%;height:78%;width:2.1%;background:linear-gradient(90deg,#341c0f,#7d4521,#f3cb7c,#986137,#341b0a);border-radius:8px;box-shadow:0 0 2px #321804}
 .shaft.walkingStick{top:15.5%;height:81%;left:15.6%;width:2.35%;background:linear-gradient(90deg,#28160e,#6b4026 25%,#ae7f4e 48%,#744527 70%,#311d14);box-shadow:0 1px 3px #000b;border-radius:48% 45% 3px 3px}
 .walkingStick:before{content:'';position:absolute;inset:1.6% -12% auto;height:1.2%;background:linear-gradient(90deg,#5b391c,#c69c58,#55351e);border-radius:3px}
-/* the men have their own cuirass; the elf's boots */
-.elf-m .baseElf.fittedFeet{clip-path:polygon(0 0,100% 0,100% 74.5%,0 74.5%)}
+/* the men have their own cuirass */
 :is(.elf-m,.mage-m,.dragonkin-m,.foxfolk-m) .layer-chest .piece,:is(.elf-m,.mage-m,.dragonkin-m,.foxfolk-m) .layer-chest.moonRim .piece{clip-path:none}
-/* the new heroes: where the boots begin, the hand over the book, the quill and the staff */
-.mage-f .baseElf.fittedFeet{clip-path:polygon(0 0,100% 0,100% 74%,0 74%)}
-.mage-f .overBook{clip-path:polygon(71% 43%,83% 43%,83% 53%,71% 53%)}
+/* the new heroes: the hand over the book, the quill and the staff */
+.mage-f .overBook{clip-path:polygon(75% 41.5%,78% 42.5%,83.25% 47.125%,80.06% 47.125%,77.81% 45.75%,76.13% 45.25%,74.63% 45.125%)}
 .mage-f .quillGrip{transform:translate(150%,-415%)}
 .mage-f .shaft{height:85%}.mage-f .shaft.walkingStick{height:88%}
-.mage-m .baseElf.fittedFeet{clip-path:polygon(0 0,100% 0,100% 70.9%,0 70.9%)}
-.mage-m .overBook{clip-path:polygon(75% 42%,88% 42%,88% 51.5%,75% 51.5%)}
+.mage-m .overBook{clip-path:polygon(77.81% 40.75%,83.44% 41.375%,88.31% 45.625%,82.69% 44.75%,81.56% 44.75%,80.25% 44.375%,78.56% 44%)}
 .mage-m .quillGrip{transform:translate(0%,221%)}
 .mage-m .shaft{height:74.1%}.mage-m .shaft.walkingStick{height:77.1%}
-.dragonkin-f .baseElf.fittedFeet{clip-path:polygon(0 0,100% 0,100% 71.4%,0 71.4%)}
-.dragonkin-f .overBook{clip-path:polygon(75% 42%,88% 42%,88% 51.5%,75% 51.5%)}
+.dragonkin-f .overBook{clip-path:polygon(79.13% 41%,84.56% 42.25%,87.38% 44.625%,83.44% 44.625%,81.75% 44.25%,79.13% 43.75%)}
 .dragonkin-f .quillGrip{transform:translate(-46%,257%)}
 .dragonkin-f .shaft{height:73.5%}.dragonkin-f .shaft.walkingStick{height:76.5%}
-.dragonkin-m .baseElf.fittedFeet{clip-path:polygon(0 0,100% 0,100% 72%,0 72%)}
 .dragonkin-m .overBook{clip-path:polygon(73% 48%,83% 48%,83% 57.5%,73% 57.5%)}
 .dragonkin-m .quillGrip{transform:translate(-52%,314%)}
 .dragonkin-m .shaft{height:72.5%}.dragonkin-m .shaft.walkingStick{height:75.5%}
-.foxfolk-f .baseElf.fittedFeet{clip-path:polygon(0 0,100% 0,100% 74.1%,0 74.1%)}
-.foxfolk-f .overBook{clip-path:polygon(74% 40.5%,86% 40.5%,86% 49%,74% 49%)}
+.foxfolk-f .overBook{clip-path:polygon(78.38% 39.875%,81.75% 39.625%,85.31% 43.625%,82.31% 43.75%,80.06% 42.875%,78.94% 42.25%)}
 .foxfolk-f .quillGrip{transform:translate(65%,236%)}
 .foxfolk-f .shaft{height:73.9%}.foxfolk-f .shaft.walkingStick{height:76.9%}
-.foxfolk-m .baseElf.fittedFeet{clip-path:polygon(0 0,100% 0,100% 75.2%,0 75.2%)}
-.foxfolk-m .overBook{clip-path:polygon(76% 36%,90% 36%,90% 42%,76% 42%)}
+.foxfolk-m .overBook{clip-path:polygon(75.38% 35.625%,87.94% 35.5%,87.75% 38%,82.69% 38%,81% 38.625%,78.94% 39.375%,77.06% 39.625%,75% 39.625%)}
 .foxfolk-m .quillGrip{transform:translate(20%,414%)}
 .foxfolk-m .shaft{height:70.8%}.foxfolk-m .shaft.walkingStick{height:73.8%}
 :is(.mage-f,.mage-m,.dragonkin-f,.dragonkin-m,.foxfolk-f,.foxfolk-m) .layer-head .piece{clip-path:none!important;transform:none}

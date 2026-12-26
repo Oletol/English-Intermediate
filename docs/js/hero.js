@@ -4,7 +4,7 @@ import { db, doc, setDoc, updateDoc, onSnapshot, serverTimestamp } from "./fb.js
 import { esc, subId, friendlyError, secOpenFor } from "./common.js?v=20261224j";
 import { computeHero, gameIndex, dayNo, talentState, priceOf, canBuy, petGrows, sectionSkills, maxXp } from "./game.js?v=20261224j";
 import { TALENTS, HEROES, ITEM, ROMAN, METRIC_WORDS } from "./game-config.js?v=20261224j";
-import { talentIcon, rewardIcon, heroPageHTML, heroMini, heroChip, skillIcon, skillLine, goalLine, itemName, pickerHTML, HERO_TABS } from "./hero-view.js?v=20261224j";
+import { talentIcon, rewardIcon, heroPageHTML, heroMini, heroChip, skillIcon, skillLine, goalLine, itemName, pickerHTML, HERO_TABS } from "./hero-view.js?v=20261226a";
 
 const H = { uid: null, view: false, on: false, hero: undefined, awards: null, activity: undefined, exr: {}, subs: {}, results: {}, tests: {}, unsub: {}, src: null, change: () => {}, waiting: new Set() };
 const ui = { slot: "", focus: "", shop: "head", picked: "" };
